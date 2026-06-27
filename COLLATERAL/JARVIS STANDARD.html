@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>J.A.R.V.I.S — MARK XL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--cyan:#00f5ff;--dim:rgba(0,245,255,0.12);--border:rgba(0,245,255,0.18);--bg:#000;--mono:'Share Tech Mono',monospace;--head:'Orbitron',sans-serif}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;color:var(--cyan);font-family:var(--mono);cursor:crosshair}
+#cvs{display:block;position:fixed;inset:0;z-index:0}
+.panel{background:rgba(0,0,0,0.55);border:1px solid var(--border);backdrop-filter:blur(14px) saturate(160%);border-radius:4px}
+#topbar{position:fixed;top:0;left:0;right:0;z-index:20;height:52px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid var(--border);background:rgba(0,0,0,0.82);backdrop-filter:blur(20px);gap:20px}
+#topbar .logo{font-family:var(--head);font-size:13px;font-weight:900;letter-spacing:5px;color:var(--cyan);text-shadow:0 0 18px var(--cyan)}
+.sep{flex:1}
+#conn-badge{display:flex;align-items:center;gap:8px}
+#conn-dot{width:7px;height:7px;border-radius:50%;background:#444;transition:background .5s,box-shadow .5s}
+#conn-dot.connecting{background:#f59e0b;box-shadow:0 0 8px #f59e0b;animation:pdot 1s infinite}
+#conn-dot.connected{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+#conn-dot.error{background:#f87171;box-shadow:0 0 8px #f87171}
+#conn-label{color:rgba(0,245,255,0.5);font-size:10px;letter-spacing:2px}
+#vol-bar-wrap{display:flex;align-items:flex-end;gap:2px;height:22px}
+.vs{width:3px;border-radius:2px;transition:height .08s,background .08s;background:rgba(0,245,255,0.15)}
+/* transcript */
+#tp{position:fixed;top:64px;right:16px;bottom:90px;width:340px;z-index:20;display:flex;flex-direction:column;transform:translateX(360px);transition:transform .5s cubic-bezier(.19,1,.22,1)}
+#tp.open{transform:translateX(0)}
+#tp .ph{padding:10px 14px;border-bottom:1px solid var(--border);font-size:9px;letter-spacing:3px;text-transform:uppercase;color:rgba(0,245,255,.45);display:flex;align-items:center;gap:8px}
+.dlive{width:5px;height:5px;border-radius:50%;background:var(--cyan);animation:pdot 1.2s infinite}
+#log{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.msg{display:flex;flex-direction:column;gap:4px;animation:fs .35s ease forwards}
+.msg .role{font-size:8px;letter-spacing:3px;text-transform:uppercase;color:rgba(0,245,255,.35)}
+.msg.assistant .role{color:rgba(0,245,255,.55)}
+.msg .bubble{font-size:12px;line-height:1.65;color:rgba(0,245,255,.82);border-left:2px solid var(--border);padding-left:10px}
+.msg.assistant .bubble{border-left-color:var(--cyan);color:rgba(0,245,255,.95)}
+#pin,#pout{font-size:11px;line-height:1.6;color:rgba(0,245,255,.45);padding-left:10px;border-left:1px dashed var(--border);min-height:0}
+/* inputbar */
+#inputbar{position:fixed;bottom:20px;left:50%;z-index:20;transform:translateX(-50%);width:min(620px,calc(100vw - 80px));display:flex;align-items:center;gap:10px;padding:10px 14px}
+#txti{flex:1;background:transparent;border:none;outline:none;color:var(--cyan);font-family:var(--mono);font-size:13px;letter-spacing:1px;caret-color:var(--cyan)}
+#txti::placeholder{color:rgba(0,245,255,.2)}
+.bbtn{background:none;border:none;cursor:pointer;padding:6px;border-radius:3px;color:var(--cyan);opacity:.5;transition:opacity .2s,background .2s;display:flex;align-items:center;justify-content:center}
+.bbtn:hover{opacity:1;background:var(--dim)}
+.bbtn.active{opacity:1;color:#f87171}
+/* log toggle */
+#ltog{position:fixed;top:64px;right:16px;z-index:25;background:rgba(0,0,0,.5);border:1px solid var(--border);color:rgba(0,245,255,.5);cursor:pointer;font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:6px 12px;backdrop-filter:blur(12px);border-radius:3px;transition:all .25s}
+#ltog:hover{color:var(--cyan);border-color:var(--cyan)}
+#ltog.po{right:372px}
+/* toasts */
+#toasts{position:fixed;top:64px;left:20px;z-index:30;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(0,245,255,.75);background:rgba(0,0,0,.8);border:1px solid var(--border);border-left:2px solid var(--cyan);padding:8px 14px;backdrop-filter:blur(10px);border-radius:2px;animation:ti .3s ease forwards}
+/* init overlay */
+#init{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(ellipse at center,rgba(0,30,40,.9) 0%,rgba(0,0,0,.98) 70%);transition:opacity .8s}
+#init.fo{opacity:0;pointer-events:none}
+.ilogo{font-family:var(--head);font-size:36px;font-weight:900;letter-spacing:12px;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 40px var(--cyan),0 0 80px rgba(0,245,255,.3);animation:glitch 3s infinite}
+.isub{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:rgba(0,245,255,.35)}
+#ibtn{margin-top:12px;border:1px solid rgba(0,245,255,.35);color:var(--cyan);background:rgba(0,245,255,.04);cursor:pointer;padding:14px 38px;border-radius:3px;font-family:var(--mono);font-size:12px;letter-spacing:4px;text-transform:uppercase;transition:all .35s}
+#ibtn:hover{background:rgba(0,245,255,.12);border-color:var(--cyan);box-shadow:0 0 28px rgba(0,245,255,.2)}
+.init-status{font-size:10px;letter-spacing:2px;color:rgba(0,245,255,.4);text-align:center;min-height:20px}
+/* status */
+#sbar{position:fixed;bottom:70px;left:50%;z-index:20;transform:translateX(-50%);font-size:9px;letter-spacing:3px;text-transform:uppercase;color:rgba(0,245,255,.3);transition:color .4s;pointer-events:none}
+#sbar.active{color:rgba(0,245,255,.7)}
+/* scanlines */
+#sl{position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0px,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);opacity:.6}
+/* corners */
+.corner{position:fixed;z-index:2;pointer-events:none;width:24px;height:24px}
+.corner svg{stroke:rgba(0,245,255,.2)}
+.corner.tl{top:58px;left:4px}.corner.tr{top:58px;right:4px;transform:scaleX(-1)}
+.corner.bl{bottom:4px;left:4px;transform:scaleY(-1)}.corner.br{bottom:4px;right:4px;transform:scale(-1,-1)}
+/* left panel */
+#stog{position:fixed;top:64px;left:16px;z-index:25;background:rgba(0,0,0,.5);border:1px solid var(--border);color:rgba(0,245,255,.5);cursor:pointer;font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:6px 12px;backdrop-filter:blur(12px);border-radius:3px;transition:all .25s}
+#stog:hover{color:var(--cyan);border-color:var(--cyan)}
+#stog.po{left:216px}
+#lp{position:fixed;top:52px;left:0;bottom:0;width:200px;z-index:20;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;padding:10px 8px 16px;gap:12px;transform:translateX(-220px);transition:transform .5s cubic-bezier(.19,1,.22,1);background:rgba(0,0,0,.9);border-right:1px solid var(--border);backdrop-filter:blur(18px);scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+#lp.open{transform:translateX(0)}
+.lph{font-family:var(--head);font-size:7px;letter-spacing:3px;color:rgba(0,245,255,.4);text-transform:uppercase;border-bottom:1px solid rgba(0,245,255,.08);padding-bottom:4px;margin-bottom:4px}
+.lf{margin-bottom:5px}
+.lf label{font-size:8px;color:rgba(0,245,255,.35);letter-spacing:1px;display:block;margin-bottom:2px;text-transform:uppercase}
+.lf input,.lf select{width:100%;background:rgba(0,0,0,.6);border:1px solid var(--border);color:var(--cyan);font-family:var(--mono);font-size:9px;padding:5px 7px;outline:none;border-radius:2px;transition:border-color .2s}
+.lf input:focus,.lf select:focus{border-color:var(--cyan)}
+.pills{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+.pill{font-size:8px;padding:3px 7px;border:1px solid var(--border);color:rgba(0,245,255,.4);cursor:pointer;letter-spacing:1px;transition:all .2s;background:none;font-family:var(--mono);border-radius:2px}
+.pill:hover{border-color:var(--cyan);color:var(--cyan)}
+.pill.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,245,255,.08);box-shadow:0 0 6px rgba(0,245,255,.15)}
+.tbtn{width:100%;background:transparent;border:1px solid var(--cyan);color:var(--cyan);font-family:var(--mono);font-size:8px;letter-spacing:2px;padding:7px;cursor:pointer;transition:all .2s;text-transform:uppercase;border-radius:2px}
+.tbtn:hover{background:var(--cyan);color:#000}
+.cstat{font-size:9px;margin-top:5px;line-height:1.7;color:rgba(0,245,255,.35);white-space:pre-wrap;word-break:break-all}
+/* keyframes */
+@keyframes pdot{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes fs{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ti{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+@keyframes glitch{0%,92%,100%{text-shadow:0 0 40px var(--cyan),0 0 80px rgba(0,245,255,.3)}93%{text-shadow:-3px 0 #f00,3px 0 #0ff,0 0 40px var(--cyan);clip-path:inset(20% 0 60% 0)}94%{text-shadow:3px 0 #f00,-3px 0 #0ff,0 0 40px var(--cyan)}95%{text-shadow:0 0 40px var(--cyan);clip-path:none}}
+/* help btn */
+#hbtn{position:fixed;bottom:20px;right:20px;z-index:25;background:rgba(0,0,0,.5);border:1px solid var(--border);color:rgba(0,245,255,.4);font-family:var(--mono);font-size:12px;width:32px;height:32px;cursor:pointer;border-radius:3px;transition:all .2s}
+#hbtn:hover{color:var(--cyan);border-color:var(--cyan)}
+/* guide */
+#guide{display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.95);overflow-y:auto;padding:40px 20px}
+</style>
+</head>
+<body>
+<div id="sl"></div>
+<div class="corner tl"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24 L0 0 L24 0"/></svg></div>
+<div class="corner tr"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24 L0 0 L24 0"/></svg></div>
+<div class="corner bl"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24 L0 0 L24 0"/></svg></div>
+<div class="corner br"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24 L0 0 L24 0"/></svg></div>
+<canvas id="cvs"></canvas>
+
+<!-- INIT OVERLAY -->
+<div id="init">
+  <div class="ilogo">JARVIS</div>
+  <div class="isub">Just A Rather Very Intelligent System</div>
+  <div class="init-status" id="init-msg">Ready to initialize</div>
+  <button id="ibtn">⚡ Initialize Neural Link</button>
+  <div style="font-size:9px;letter-spacing:2px;color:rgba(0,245,255,.2);text-align:center;max-width:400px;line-height:1.8">
+    Ollama detected-a irundha auto-connect aagum<br>
+    Illanna Gemini AI use பண்ணலாம் (☰ Engine → Gemini)
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="logo">J.A.R.V.I.S</div>
+  <span style="font-size:9px;letter-spacing:2px;color:rgba(0,245,255,.2)">v3.0 // NEURAL INTERFACE</span>
+  <div class="sep"></div>
+  <div id="vol-bar-wrap">
+    <div class="vs" id="vs0" style="height:4px"></div><div class="vs" id="vs1" style="height:4px"></div>
+    <div class="vs" id="vs2" style="height:4px"></div><div class="vs" id="vs3" style="height:4px"></div>
+    <div class="vs" id="vs4" style="height:4px"></div><div class="vs" id="vs5" style="height:4px"></div>
+    <div class="vs" id="vs6" style="height:4px"></div>
+  </div>
+  <div id="conn-badge"><div id="conn-dot"></div><span id="conn-label">OFFLINE</span></div>
+</div>
+
+<!-- SIDEBAR TOGGLE -->
+<button id="stog">☰ Engine</button>
+
+<!-- LEFT PANEL -->
+<div id="lp">
+  <div>
+    <div class="lph">Active Engine</div>
+    <div class="pills">
+      <button class="pill active" id="p-ollama" onclick="J.setProvider('ollama')">Ollama</button>
+      <button class="pill" id="p-gemini" onclick="J.setProvider('gemini')">Gemini</button>
+    </div>
+  </div>
+  <!-- Ollama -->
+  <div id="og">
+    <div class="lph">Ollama</div>
+    <div class="lf"><label>Host</label><input id="ohost" value="http://localhost:11434"/></div>
+    <div class="lf"><label>Model</label><input id="omodel" value="llama3.2" oninput="J.syncModel()"/></div>
+    <div class="lph" style="margin-top:6px">Quick Model</div>
+    <div class="pills" id="mpills">
+      <button class="pill active" onclick="J.pickModel('llama3.2')">llama3.2</button>
+      <button class="pill" onclick="J.pickModel('llama3.1')">llama3.1</button>
+      <button class="pill" onclick="J.pickModel('mistral')">mistral</button>
+      <button class="pill" onclick="J.pickModel('gemma3')">gemma3</button>
+      <button class="pill" onclick="J.pickModel('phi4')">phi4</button>
+      <button class="pill" onclick="J.pickModel('deepseek-r1')">deepseek-r1</button>
+      <button class="pill" onclick="J.pickModel('qwen2.5')">qwen2.5</button>
+      <button class="pill" onclick="J.pickModel('tinyllama')">tinyllama</button>
+      <button class="pill" onclick="J.pickModel('smollm:135m')">smollm</button>
+    </div>
+    <div style="margin-top:8px">
+      <button class="tbtn" onclick="J.testOllama()">▶ Test Connection</button>
+      <div class="cstat" id="ostat">Status: Not Tested</div>
+    </div>
+  </div>
+  <!-- Gemini -->
+  <div id="gg" style="display:none">
+    <div class="lph">Gemini AI</div>
+    <div class="lf"><label>API Key</label><input type="password" id="gkey" placeholder="AIza..." oninput="J.saveG()"/></div>
+    <div class="lf"><label>Model</label><input id="gmodel" value="gemini-2.0-flash" oninput="J.saveG()"/></div>
+    <div class="lph" style="margin-top:6px">Quick Model</div>
+    <div class="pills" id="gpills">
+      <button class="pill active" onclick="J.pickGModel('gemini-2.0-flash')">2.0-flash</button>
+      <button class="pill" onclick="J.pickGModel('gemini-2.5-flash')">2.5-flash</button>
+      <button class="pill" onclick="J.pickGModel('gemini-2.5-pro')">2.5-pro</button>
+      <button class="pill" onclick="J.pickGModel('gemini-1.5-flash')">1.5-flash</button>
+    </div>
+    <div style="margin-top:8px">
+      <button class="tbtn" onclick="J.testGemini()">▶ Test Connection</button>
+      <div class="cstat" id="gstat">Enter API Key above</div>
+    </div>
+  </div>
+  <!-- Voice -->
+  <div>
+    <div class="lph">Voice</div>
+    <div class="lf"><label>Voice</label><select id="vsel" class="lf"></select></div>
+    <div class="lf"><label>Rate <span id="rval">1.0</span></label><input type="range" id="vrate" min="0.5" max="2" step="0.1" value="1" oninput="document.getElementById('rval').textContent=this.value" style="width:100%;accent-color:var(--cyan)"/></div>
+    <div class="lf"><label>Pitch <span id="pval">0.9</span></label><input type="range" id="vpitch" min="0.5" max="2" step="0.1" value="0.9" oninput="document.getElementById('pval').textContent=this.value" style="width:100%;accent-color:var(--cyan)"/></div>
+    <button class="tbtn" onclick="J.testVoice()" style="margin-top:4px">▶ Test Voice</button>
+  </div>
+  <!-- Session -->
+  <div>
+    <div class="lph">Session</div>
+    <button class="tbtn" onclick="J.clearHistory()" style="border-color:rgba(248,113,113,.5);color:rgba(248,113,113,.8)">✕ Clear History</button>
+  </div>
+</div>
+
+<!-- LOG TOGGLE -->
+<button id="ltog">Logs ›</button>
+
+<!-- TRANSCRIPT PANEL -->
+<div id="tp" class="panel">
+  <div class="ph"><div class="dlive"></div>Session Transcript<span class="sep"></span><span style="cursor:pointer;font-size:8px;letter-spacing:2px;color:rgba(0,245,255,.25)" onclick="document.getElementById('log').innerHTML=''">CLEAR</span></div>
+  <div id="log"></div>
+  <div style="padding:8px 14px;border-top:1px solid var(--border)"><div id="pin"></div><div id="pout"></div></div>
+</div>
+
+<div id="toasts"></div>
+<div id="sbar">Standby</div>
+
+<!-- INPUT BAR -->
+<div id="inputbar" class="panel">
+  <button class="bbtn" id="mbtn" title="Mute mic">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" id="msvg">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+    </svg>
+  </button>
+  <input id="txti" type="text" placeholder="Type a command…" autocomplete="off" spellcheck="false"/>
+  <button class="bbtn" id="sbtn" title="Send">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+    </svg>
+  </button>
+</div>
+
+<button id="hbtn" title="Help (?)">?</button>
+
+<!-- GUIDE -->
+<div id="guide">
+  <div style="max-width:660px;margin:0 auto;font-family:'Share Tech Mono',monospace;color:rgba(0,245,255,.85);line-height:2;font-size:13px">
+    <div style="font-family:Orbitron,sans-serif;font-size:20px;letter-spacing:5px;color:#00f5ff;margin-bottom:24px">JARVIS — SETUP GUIDE</div>
+    <div style="color:rgba(0,245,255,.4);font-size:9px;letter-spacing:3px;border-bottom:1px solid rgba(0,245,255,.1);padding-bottom:4px;margin-bottom:12px">OLLAMA (Local AI — Already installed ✔)</div>
+    <div>1. Windows search → <b style="color:#00f5ff">cmd</b> open pannu</div>
+    <div>2. Type: <code style="color:#00f5ff;background:rgba(0,245,255,.08);padding:1px 8px">ollama serve</code> → Enter (window open-a vechu po)</div>
+    <div>3. JARVIS-la <b style="color:#00f5ff">Initialize</b> click → auto-detect aagum!</div>
+    <div style="color:rgba(248,113,113,.7);margin-top:4px">⚠ CORS error varutha? CMD-la: <code style="background:rgba(248,113,113,.1);padding:1px 6px">set OLLAMA_ORIGINS=* && ollama serve</code></div>
+    <div style="color:rgba(0,245,255,.4);font-size:9px;letter-spacing:3px;border-bottom:1px solid rgba(0,245,255,.1);padding-bottom:4px;margin:20px 0 12px">GEMINI AI (Easiest — No install needed)</div>
+    <div>1. <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#00f5ff">aistudio.google.com/app/apikey</a> → API Key copy</div>
+    <div>2. ☰ Engine → Gemini → paste key → Test Connection</div>
+    <div>3. Initialize → Done! 🎉</div>
+    <div style="color:rgba(0,245,255,.4);font-size:9px;letter-spacing:3px;border-bottom:1px solid rgba(0,245,255,.1);padding-bottom:4px;margin:20px 0 12px">USAGE</div>
+    <div>• Bottom box → type → Enter → JARVIS reply பண்ணும்</div>
+    <div>• Logs › → transcript panel open</div>
+    <div>• ☰ Engine → settings, voice, model change</div>
+    <div>• ? → this guide toggle</div>
+    <div style="margin-top:24px;color:rgba(0,245,255,.2);font-size:10px">Click outside or press ? to close</div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// PARTICLE ENGINE
+// ══════════════════════════════════════════
+const cvs=document.getElementById('cvs'),ctx=cvs.getContext('2d');
+let W,H,rx=0,ry=0,mouseX=0,mouseY=0,isAwake=false,smoothVol=0,engineReady=false;
+const N=12000,tN=9000;
+const pos=new Float32Array(N*3),stgt=new Float32Array(N*3),ttgt=new Float32Array(tN*3),col=new Float32Array(N*3);
+function resize(){W=cvs.width=window.innerWidth;H=cvs.height=window.innerHeight}
+function initP(){
+  for(let i=0;i<N;i++){
+    const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=100+Math.random()*35,ii=i*3;
+    stgt[ii]=r*Math.sin(ph)*Math.cos(th);stgt[ii+1]=r*Math.sin(ph)*Math.sin(th);stgt[ii+2]=r*Math.cos(ph);
+    pos[ii]=stgt[ii]*3.5;pos[ii+1]=stgt[ii+1]*3.5;pos[ii+2]=stgt[ii+2]*3.5;
+    const p=Math.random();col[ii]=.05+p*.05;col[ii+1]=.65+p*.35;col[ii+2]=.88+p*.12;
+  }
+  function raster(){
+    const o=document.createElement('canvas');o.width=900;o.height=220;
+    const oc=o.getContext('2d');oc.fillStyle='white';oc.font='900 70px Orbitron,sans-serif';
+    oc.textAlign='center';oc.textBaseline='middle';oc.fillText('J.A.R.V.I.S',450,110);
+    const img=oc.getImageData(0,0,900,220).data,pts=[];
+    for(let y=0;y<220;y++)for(let x=0;x<900;x++)if(img[(y*900+x)*4+3]>120)pts.push({x:x-450,y:-(y-110),z:(Math.random()-.5)*12});
+    for(let i=pts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pts[i],pts[j]]=[pts[j],pts[i]];}
+    for(let i=0;i<tN;i++){const p=pts[i%pts.length];ttgt[i*3]=p.x*1.1;ttgt[i*3+1]=p.y*1.1;ttgt[i*3+2]=p.z;}
+  }
+  raster();document.fonts.ready.then(raster);
+}
+function proj(x,y,z){const fov=780,cz=480,s=fov/(fov+z+cz);return{x:x*s+W/2,y:-y*s+H/2,s}}
+function tick(now){
+  requestAnimationFrame(tick);if(!engineReady)return;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+  rx+=(mouseY*.018-rx)*.05;ry+=(mouseX*.018-ry)*.05;
+  const cxr=Math.cos(rx),sxr=Math.sin(rx),cym=Math.cos(ry),sym=Math.sin(ry);
+  const ar=now*.00018,cya=Math.cos(ar+ry),sya=Math.sin(ar+ry);
+  const vol=smoothVol,exp=1+(isAwake?vol*7:0),jit=isAwake?vol*18:0;
+  for(let i=0;i<N;i++){
+    const ii=i*3,isTxt=i<tN,isOuter=i>N*.68;
+    let tx,ty,tz;
+    if(isAwake&&isTxt){tx=ttgt[ii]+(Math.random()-.5)*jit;ty=ttgt[ii+1]+(Math.random()-.5)*(jit*.45);tz=ttgt[ii+2];}
+    else{tx=stgt[ii];ty=stgt[ii+1];tz=stgt[ii+2];if(isOuter&&isAwake){tx*=exp;ty*=exp;tz*=exp;}}
+    const lr=(isAwake&&isTxt)?.085:.05;
+    pos[ii]+=(tx-pos[ii])*lr;pos[ii+1]+=(ty-pos[ii+1])*lr;pos[ii+2]+=(tz-pos[ii+2])*lr;
+    let x=pos[ii],y=pos[ii+1],z=pos[ii+2];
+    const cy2=isAwake&&isTxt?cym:cya,sy2=isAwake&&isTxt?sym:sya;
+    const x1=x*cy2+z*sy2,z1=z*cy2-x*sy2,y2=y*cxr-z1*sxr,z2=z1*cxr+y*sxr;
+    const p=proj(x1,y2,z2);
+    if(p.x<-20||p.x>W+20||p.y<-20||p.y>H+20)continue;
+    let br=.18+p.s*.82;if(isTxt&&isAwake)br*=1.7;if(isOuter&&isAwake)br*=(.25+vol*3);
+    ctx.fillStyle=`rgb(${Math.floor(col[ii]*255*br)},${Math.floor(col[ii+1]*255*br)},${Math.floor(col[ii+2]*255*br)})`;
+    const sz=(i%55===0?3.2:1.1)*p.s;ctx.fillRect(p.x-sz/2,p.y-sz/2,sz,sz);
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+window.addEventListener('resize',resize);
+window.addEventListener('mousemove',e=>{mouseX=(e.clientX-W/2)/38;mouseY=(e.clientY-H/2)/38});
+resize();requestAnimationFrame(tick);
+
+// ══════════════════════════════════════════
+// AUDIO
+// ══════════════════════════════════════════
+let analyser=null,analyserData=null,micMuted=false;
+async function startAudio(){
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
+    const ms=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    const src=ac.createMediaStreamSource(ms);
+    analyser=ac.createAnalyser();analyser.fftSize=256;
+    analyserData=new Uint8Array(analyser.frequencyBinCount);
+    src.connect(analyser);if(ac.state==='suspended')await ac.resume();
+    toast('Microphone active');
+  }catch(e){toast('Text mode only (no mic)');}
+}
+setInterval(()=>{
+  if(!analyser){smoothVol=0;return;}
+  analyser.getByteFrequencyData(analyserData);
+  let s=0;for(let i=0;i<analyserData.length;i++)s+=analyserData[i];
+  const v=(s/analyserData.length)/140;smoothVol+=(v-smoothVol)*.18;updateVol(v);
+},30);
+
+// ══════════════════════════════════════════
+// TTS
+// ══════════════════════════════════════════
+let synthTimer=null;
+function populateVoices(){
+  const sel=document.getElementById('vsel'),voices=window.speechSynthesis.getVoices();
+  sel.innerHTML='<option value="">Auto</option>';
+  voices.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`${v.name} (${v.lang})`;sel.appendChild(o);});
+}
+window.speechSynthesis.onvoiceschanged=populateVoices;populateVoices();
+function speak(text){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();clearInterval(synthTimer);
+  const u=new SpeechSynthesisUtterance(text);
+  const voices=window.speechSynthesis.getVoices();
+  const si=document.getElementById('vsel').value;
+  if(si!==''){u.voice=voices[parseInt(si)];}
+  else{const pv=voices.find(v=>v.name.toLowerCase().includes('daniel')||v.lang==='en-GB')||voices.find(v=>v.lang.startsWith('en'));if(pv)u.voice=pv;}
+  u.rate=parseFloat(document.getElementById('vrate').value)||1;
+  u.pitch=parseFloat(document.getElementById('vpitch').value)||.9;
+  isAwake=true;
+  synthTimer=setInterval(()=>{if(!window.speechSynthesis.speaking){clearInterval(synthTimer);smoothVol=0;isAwake=false;}else smoothVol=.08+Math.random()*.14;},80);
+  u.onend=u.onerror=()=>{clearInterval(synthTimer);smoothVol=0;isAwake=false;};
+  window.speechSynthesis.speak(u);
+}
+
+// ══════════════════════════════════════════
+// CONVERSATION
+// ══════════════════════════════════════════
+const SYS='You are J.A.R.V.I.S. (Just A Rather Very Intelligent System) from Iron Man. Be concise (2-3 sentences), professional, slightly formal. Address user as Sir.';
+let history=[],busy=false,provider='ollama',model='llama3.2';
+
+function buildMsgs(txt){history.push({role:'user',content:txt});if(history.length>40)history=history.slice(-40);return history;}
+function recordReply(txt){history.push({role:'assistant',content:txt});}
+
+async function queryOllama(txt){
+  const host=document.getElementById('ohost').value.trim()||'http://localhost:11434';
+  const msgs=buildMsgs(txt);
+  const r=await fetch(host+'/api/chat',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model,messages:[{role:'system',content:SYS},...msgs],stream:false})
+  });
+  if(r.status===404)throw new Error(`Model "${model}" not installed. Run: ollama pull ${model}`);
+  if(!r.ok)throw new Error('Ollama error: HTTP '+r.status);
+  const d=await r.json();const rep=d?.message?.content||'No response.';recordReply(rep);return rep;
+}
+
+async function queryGemini(txt){
+  const key=document.getElementById('gkey').value.trim();
+  if(!key)throw new Error('Gemini API Key missing — open ☰ Engine');
+  const gm=document.getElementById('gmodel').value.trim()||'gemini-2.0-flash';
+  const msgs=buildMsgs(txt);
+  const contents=msgs.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent?key=${key}`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({contents,systemInstruction:{parts:[{text:SYS}]},generationConfig:{maxOutputTokens:256}})
+  });
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e?.error?.message||'Gemini HTTP '+r.status);}
+  const d=await r.json();const rep=d?.candidates?.[0]?.content?.parts?.[0]?.text||'No response.';recordReply(rep);return rep;
+}
+
+async function ask(txt){
+  if(busy)return;busy=true;
+  setStat('Processing…');
+  document.getElementById('pin').textContent='› '+txt.slice(0,50)+'…';
+  try{
+    const rep=provider==='gemini'?await queryGemini(txt):await queryOllama(txt);
+    document.getElementById('pin').textContent='';
+    document.getElementById('pout').textContent=rep;
+    addMsg('assistant',rep);setStat('JARVIS Speaking…');speak(rep);
+    setTimeout(()=>{document.getElementById('pout').textContent='';setStat('Standby — Listening');},2000);
+  }catch(e){
+    document.getElementById('pin').textContent='';
+    addMsg('assistant','⚠ '+e.message);toast('Error: '+e.message.slice(0,50));setStat('Error — check Engine');
+  }finally{busy=false;}
+}
+
+// ══════════════════════════════════════════
+// UI
+// ══════════════════════════════════════════
+function setConn(s){document.getElementById('conn-dot').className=s;document.getElementById('conn-label').textContent=s.toUpperCase();}
+function setStat(t){const e=document.getElementById('sbar');e.textContent=t;e.classList.toggle('active',t!=='Standby');}
+function addMsg(role,text){
+  const log=document.getElementById('log'),d=document.createElement('div');
+  d.className='msg '+role;
+  d.innerHTML=`<span class="role">${role==='user'?'› You':'› JARVIS'}</span><div class="bubble">${text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>')}</div>`;
+  log.appendChild(d);log.scrollTop=log.scrollHeight;
+  if(!document.getElementById('tp').classList.contains('open'))toggleLog();
+}
+function toast(msg){
+  const e=document.createElement('div');e.className='toast';e.textContent=msg;
+  document.getElementById('toasts').appendChild(e);
+  setTimeout(()=>{e.style.opacity='0';e.style.transition='opacity .5s';setTimeout(()=>e.remove(),500);},3500);
+}
+const vsegs=[0,1,2,3,4,5,6].map(i=>document.getElementById('vs'+i));
+function updateVol(v){
+  const h=[4,6,10,16,10,6,4];
+  vsegs.forEach((s,i)=>{const a=v*140>i*20;s.style.height=Math.min(22,a?Math.round(h[i]*(0.6+v)):4)+'px';s.style.background=a?'rgba(0,245,255,.7)':'rgba(0,245,255,.12)';});
+}
+let logOpen=false;
+function toggleLog(){logOpen=!logOpen;document.getElementById('tp').classList.toggle('open',logOpen);document.getElementById('ltog').classList.toggle('po',logOpen);document.getElementById('ltog').textContent=logOpen?'‹ Logs':'Logs ›';}
+let lpOpen=false;
+function toggleLP(){lpOpen=!lpOpen;document.getElementById('lp').classList.toggle('open',lpOpen);document.getElementById('stog').classList.toggle('po',lpOpen);document.getElementById('stog').textContent=lpOpen?'✕ Engine':'☰ Engine';}
+
+// ══════════════════════════════════════════
+// JARVIS MODULE (global for onclick)
+// ══════════════════════════════════════════
+window.J={
+  setProvider(p){
+    provider=p;localStorage.setItem('jp',p);
+    document.getElementById('p-ollama').classList.toggle('active',p==='ollama');
+    document.getElementById('p-gemini').classList.toggle('active',p==='gemini');
+    document.getElementById('og').style.display=p==='ollama'?'block':'none';
+    document.getElementById('gg').style.display=p==='gemini'?'block':'none';
+    toast('Provider → '+(p==='ollama'?'Ollama':'Gemini AI'));
+  },
+  pickModel(m){
+    model=m;document.getElementById('omodel').value=m;localStorage.setItem('jom',m);
+    document.querySelectorAll('#mpills .pill').forEach(p=>p.classList.toggle('active',p.textContent===m));
+    toast('Model → '+m);
+  },
+  syncModel(){const v=document.getElementById('omodel').value.trim();model=v||'llama3.2';localStorage.setItem('jom',model);},
+  pickGModel(m){document.getElementById('gmodel').value=m;localStorage.setItem('jgm',m);document.querySelectorAll('#gpills .pill').forEach(p=>p.classList.toggle('active',p.textContent.includes(m.split('-').pop())));toast('Gemini → '+m);},
+  saveG(){localStorage.setItem('jgk',document.getElementById('gkey').value.trim());localStorage.setItem('jgm',document.getElementById('gmodel').value.trim());},
+  async testOllama(){
+    const el=document.getElementById('ostat');el.style.color='rgba(245,200,50,.7)';el.textContent='Connecting...';
+    try{
+      const host=document.getElementById('ohost').value.trim()||'http://localhost:11434';
+      const r=await fetch(host+'/api/tags',{signal:AbortSignal.timeout(5000)});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const d=await r.json();const models=(d.models||[]).map(m=>m.name);
+      el.style.color='rgba(0,255,136,.8)';el.textContent='Online ✔\nModels: '+(models.join(', ')||'none pulled');
+      setConn('connected');
+      if(models.length){const match=models.find(m=>m.startsWith(model.split(':')[0]));if(match&&!models.includes(model)){J.pickModel(match);}toast('Ollama ✔ · '+model);}
+      else toast('Connected — pull a model first');
+    }catch(e){el.style.color='rgba(248,113,113,.8)';el.textContent='Failed: '+e.message+'\n\nFix: CMD → set OLLAMA_ORIGINS=* && ollama serve';setConn('error');setTimeout(()=>setConn('offline'),3000);}
+  },
+  async testGemini(){
+    const el=document.getElementById('gstat'),key=document.getElementById('gkey').value.trim();
+    if(!key){el.style.color='rgba(248,113,113,.8)';el.textContent='API Key empty!';return;}
+    el.style.color='rgba(245,200,50,.7)';el.textContent='Testing...';
+    try{
+      const gm=document.getElementById('gmodel').value.trim()||'gemini-2.0-flash';
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:'ping'}]}]}),signal:AbortSignal.timeout(8000)});
+      if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e?.error?.message||'HTTP '+r.status);}
+      el.style.color='rgba(0,255,136,.8)';el.textContent='Online ✔\nModel: '+gm;setConn('connected');toast('Gemini ✔');
+    }catch(e){el.style.color='rgba(248,113,113,.8)';el.textContent='Failed: '+e.message;setConn('error');setTimeout(()=>setConn('offline'),3000);}
+  },
+  testVoice(){speak('All systems online, Sir. J.A.R.V.I.S. ready.');},
+  clearHistory(){history=[];document.getElementById('log').innerHTML='';toast('History cleared');}
+};
+
+// ══════════════════════════════════════════
+// AUTO DETECT OLLAMA on init
+// ══════════════════════════════════════════
+async function autoDetectOllama(){
+  const msg=document.getElementById('init-msg');
+  const hosts=['http://localhost:11434','http://127.0.0.1:11434'];
+  for(const host of hosts){
+    try{
+      msg.textContent='Checking Ollama at '+host+'...';
+      const r=await fetch(host+'/api/tags',{signal:AbortSignal.timeout(3000)});
+      if(r.ok){
+        const d=await r.json();const models=(d.models||[]).map(m=>m.name);
+        document.getElementById('ohost').value=host;
+        if(models.length){
+          const best=models.find(m=>m.startsWith('llama'))||models[0];
+          J.pickModel(best.split(':')[0]);
+          msg.textContent='✔ Ollama detected! Model: '+best;
+        } else {
+          msg.textContent='✔ Ollama online — no models yet';
+        }
+        setConn('connected');
+        document.getElementById('ostat').textContent='Auto-detected ✔\nModels: '+(models.join(', ')||'none');
+        document.getElementById('ostat').style.color='rgba(0,255,136,.8)';
+        return true;
+      }
+    }catch(e){}
+  }
+  msg.textContent='Ollama not found — use Gemini AI or run: ollama serve';
+  return false;
+}
+
+// ══════════════════════════════════════════
+// LOAD CONFIG
+// ══════════════════════════════════════════
+function loadConfig(){
+  const p=localStorage.getItem('jp')||'ollama';
+  const gk=localStorage.getItem('jgk')||'',gm=localStorage.getItem('jgm')||'gemini-2.0-flash';
+  const oh=localStorage.getItem('joh')||'http://localhost:11434',om=localStorage.getItem('jom')||'llama3.2';
+  document.getElementById('gkey').value=gk;document.getElementById('gmodel').value=gm;
+  document.getElementById('ohost').value=oh;document.getElementById('omodel').value=om;
+  model=om;provider=p;
+  document.getElementById('p-ollama').classList.toggle('active',p==='ollama');
+  document.getElementById('p-gemini').classList.toggle('active',p==='gemini');
+  document.getElementById('og').style.display=p==='ollama'?'block':'none';
+  document.getElementById('gg').style.display=p==='gemini'?'block':'none';
+  document.querySelectorAll('#mpills .pill').forEach(p2=>p2.classList.toggle('active',p2.textContent===om));
+}
+loadConfig();
+
+// ══════════════════════════════════════════
+// EVENTS
+// ══════════════════════════════════════════
+document.getElementById('ibtn').addEventListener('click',async()=>{
+  document.getElementById('ibtn').disabled=true;
+  document.getElementById('ibtn').textContent='Initializing…';
+  initP();engineReady=true;
+  await startAudio();
+  await autoDetectOllama();
+  setTimeout(()=>{document.getElementById('init').classList.add('fo');setTimeout(()=>document.getElementById('init').style.display='none',900);},1200);
+  setStat('Standby — Listening');
+});
+document.getElementById('mbtn').addEventListener('click',()=>{
+  micMuted=!micMuted;document.getElementById('mbtn').classList.toggle('active',micMuted);
+  document.getElementById('msvg').innerHTML=micMuted
+    ?`<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2"/><line x1="12" y1="19" x2="12" y2="22"/>`
+    :`<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>`;
+  setStat(micMuted?'Mic Muted':'Standby — Listening');
+});
+function submit(){const t=document.getElementById('txti').value.trim();if(!t||busy)return;addMsg('user',t);document.getElementById('txti').value='';ask(t);}
+document.getElementById('sbtn').addEventListener('click',submit);
+document.getElementById('txti').addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+document.getElementById('ltog').addEventListener('click',toggleLog);
+document.getElementById('stog').addEventListener('click',toggleLP);
+document.getElementById('ohost').addEventListener('input',()=>localStorage.setItem('joh',document.getElementById('ohost').value.trim()));
+document.getElementById('hbtn').addEventListener('click',()=>{const g=document.getElementById('guide');g.style.display=g.style.display==='none'?'block':'none';});
+document.getElementById('guide').addEventListener('click',e=>{if(e.target===document.getElementById('guide'))document.getElementById('guide').style.display='none';});
+document.addEventListener('keydown',e=>{if(e.key==='?')document.getElementById('guide').style.display=document.getElementById('guide').style.display==='none'?'block':'none';});
+</script>
+</body>
+</html>

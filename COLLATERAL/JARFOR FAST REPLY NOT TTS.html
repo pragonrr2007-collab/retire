@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>J.A.R.V.I.S — F.O.R.G.E Neural Interface</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --cyan:#00f5ff;--dim:rgba(0,245,255,0.12);--border:rgba(0,245,255,0.18);
+  --mono:'Share Tech Mono',monospace;--head:'Orbitron',sans-serif;--jb:'JetBrains Mono',monospace;
+  --emerald:#00e5a0;--purple:#9d6eff;--amber:#ffc247;
+}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;color:var(--cyan);font-family:var(--mono);cursor:crosshair}
+#cvs{display:block;position:fixed;inset:0;z-index:0}
+#sl{position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0px,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);opacity:.6}
+.corner{position:fixed;z-index:2;pointer-events:none;width:24px;height:24px}
+.corner svg{stroke:rgba(0,245,255,.2)}
+.corner.tl{top:58px;left:4px}.corner.tr{top:58px;right:4px;transform:scaleX(-1)}
+.corner.bl{bottom:4px;left:4px;transform:scaleY(-1)}.corner.br{bottom:4px;right:4px;transform:scale(-1,-1)}
+.panel{background:rgba(0,0,0,0.55);border:1px solid var(--border);backdrop-filter:blur(14px) saturate(160%);border-radius:4px}
+
+/* ── TOPBAR ── */
+#topbar{position:fixed;top:0;left:0;right:0;z-index:20;height:52px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--border);background:rgba(0,0,0,.92);backdrop-filter:blur(20px);gap:12px}
+#topbar .logo{font-family:var(--head);font-size:12px;font-weight:900;letter-spacing:4px;color:var(--cyan);text-shadow:0 0 18px var(--cyan)}
+.sep{flex:1}
+#conn-badge{display:flex;align-items:center;gap:6px}
+#conn-dot{width:7px;height:7px;border-radius:50%;background:#444;transition:background .5s,box-shadow .5s}
+#conn-dot.connecting{background:#f59e0b;box-shadow:0 0 8px #f59e0b;animation:pdot 1s infinite}
+#conn-dot.connected{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+#conn-dot.error{background:#f87171;box-shadow:0 0 8px #f87171}
+#conn-label{color:rgba(0,245,255,.5);font-size:9px;letter-spacing:2px}
+#vol-bar-wrap{display:flex;align-items:flex-end;gap:2px;height:22px}
+.vs{width:3px;border-radius:2px;transition:height .08s,background .08s;background:rgba(0,245,255,.15)}
+
+/* ── INIT OVERLAY ── */
+#init{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(ellipse at center,rgba(0,30,40,.9) 0%,rgba(0,0,0,.98) 70%);transition:opacity .8s}
+#init.fo{opacity:0;pointer-events:none}
+.ilogo{font-family:var(--head);font-size:32px;font-weight:900;letter-spacing:12px;color:var(--cyan);text-shadow:0 0 40px var(--cyan),0 0 80px rgba(0,245,255,.3);animation:glitch 3s infinite}
+.isub{font-size:10px;letter-spacing:4px;color:rgba(0,245,255,.35)}
+#ibtn{border:1px solid rgba(0,245,255,.35);color:var(--cyan);background:rgba(0,245,255,.04);cursor:pointer;padding:12px 36px;border-radius:3px;font-family:var(--mono);font-size:11px;letter-spacing:4px;text-transform:uppercase;transition:all .35s}
+#ibtn:hover{background:rgba(0,245,255,.12);border-color:var(--cyan);box-shadow:0 0 28px rgba(0,245,255,.2)}
+.init-status{font-size:9px;letter-spacing:2px;color:rgba(0,245,255,.4);text-align:center;min-height:18px}
+
+/* ── TRANSCRIPT PANEL ── */
+#tp{position:fixed;top:64px;right:16px;bottom:90px;width:320px;z-index:20;display:flex;flex-direction:column;transform:translateX(340px);transition:transform .5s cubic-bezier(.19,1,.22,1)}
+#tp.open{transform:translateX(0)}
+#tp .ph{padding:8px 12px;border-bottom:1px solid var(--border);font-size:8px;letter-spacing:3px;color:rgba(0,245,255,.45);display:flex;align-items:center;gap:8px}
+.dlive{width:5px;height:5px;border-radius:50%;background:var(--cyan);animation:pdot 1.2s infinite}
+#log{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.msg{display:flex;flex-direction:column;gap:3px;animation:fs .35s ease forwards}
+.msg .role{font-size:8px;letter-spacing:3px;text-transform:uppercase;color:rgba(0,245,255,.35)}
+.msg.assistant .role{color:rgba(0,245,255,.55)}
+.msg .bubble{font-size:11px;line-height:1.65;color:rgba(0,245,255,.82);border-left:2px solid var(--border);padding-left:8px}
+.msg.assistant .bubble{border-left-color:var(--cyan);color:rgba(0,245,255,.95)}
+#pin,#pout{font-size:10px;line-height:1.6;color:rgba(0,245,255,.45);padding-left:8px;border-left:1px dashed var(--border);min-height:0}
+
+/* ── INPUT BAR ── */
+#inputbar{position:fixed;bottom:16px;left:50%;z-index:20;transform:translateX(-50%);width:min(560px,calc(100vw - 80px));display:flex;align-items:center;gap:8px;padding:8px 12px}
+#txti{flex:1;background:transparent;border:none;outline:none;color:var(--cyan);font-family:var(--mono);font-size:12px;letter-spacing:1px;caret-color:var(--cyan)}
+#txti::placeholder{color:rgba(0,245,255,.2)}
+.bbtn{background:none;border:none;cursor:pointer;padding:5px;border-radius:3px;color:var(--cyan);opacity:.5;transition:opacity .2s,background .2s;display:flex;align-items:center;justify-content:center}
+.bbtn:hover{opacity:1;background:var(--dim)}
+.bbtn.active{opacity:1;color:#f87171}
+#sbar{position:fixed;bottom:64px;left:50%;z-index:20;transform:translateX(-50%);font-size:8px;letter-spacing:3px;text-transform:uppercase;color:rgba(0,245,255,.3);transition:color .4s;pointer-events:none}
+#sbar.active{color:rgba(0,245,255,.7)}
+
+/* ── PANEL TOGGLES ── */
+#ltog{position:fixed;top:64px;right:16px;z-index:25;background:rgba(0,0,0,.5);border:1px solid var(--border);color:rgba(0,245,255,.5);cursor:pointer;font-family:var(--mono);font-size:8px;letter-spacing:2px;text-transform:uppercase;padding:5px 10px;backdrop-filter:blur(12px);border-radius:3px;transition:all .25s}
+#ltog:hover{color:var(--cyan);border-color:var(--cyan)}
+#ltog.po{right:352px}
+#stog{position:fixed;top:64px;left:16px;z-index:25;background:rgba(0,0,0,.5);border:1px solid var(--border);color:rgba(0,245,255,.5);cursor:pointer;font-family:var(--mono);font-size:8px;letter-spacing:2px;text-transform:uppercase;padding:5px 10px;backdrop-filter:blur(12px);border-radius:3px;transition:all .25s}
+#stog:hover{color:var(--cyan);border-color:var(--cyan)}
+#stog.po{left:212px}
+
+/* ── LEFT ENGINE PANEL ── */
+#lp{position:fixed;top:52px;left:0;bottom:0;width:200px;z-index:20;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;padding:8px 7px 14px;gap:10px;transform:translateX(-220px);transition:transform .5s cubic-bezier(.19,1,.22,1);background:rgba(0,0,0,.92);border-right:1px solid var(--border);backdrop-filter:blur(18px);scrollbar-width:thin}
+#lp.open{transform:translateX(0)}
+.lph{font-family:var(--head);font-size:7px;letter-spacing:3px;color:rgba(0,245,255,.4);text-transform:uppercase;border-bottom:1px solid rgba(0,245,255,.08);padding-bottom:3px;margin-bottom:3px}
+.lf{margin-bottom:4px}
+.lf label{font-size:7px;color:rgba(0,245,255,.35);letter-spacing:1px;display:block;margin-bottom:2px;text-transform:uppercase}
+.lf input,.lf select{width:100%;background:rgba(0,0,0,.6);border:1px solid var(--border);color:var(--cyan);font-family:var(--mono);font-size:8px;padding:4px 6px;outline:none;border-radius:2px;transition:border-color .2s}
+.lf input:focus,.lf select:focus{border-color:var(--cyan)}
+.pills{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0}
+.pill{font-size:7px;padding:3px 6px;border:1px solid var(--border);color:rgba(0,245,255,.4);cursor:pointer;letter-spacing:1px;transition:all .2s;background:none;font-family:var(--mono);border-radius:2px}
+.pill:hover,.pill.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,245,255,.08)}
+.tbtn{width:100%;background:transparent;border:1px solid var(--cyan);color:var(--cyan);font-family:var(--mono);font-size:7px;letter-spacing:2px;padding:6px;cursor:pointer;transition:all .2s;text-transform:uppercase;border-radius:2px}
+.tbtn:hover{background:var(--cyan);color:#000}
+.cstat{font-size:8px;margin-top:4px;line-height:1.7;color:rgba(0,245,255,.35);white-space:pre-wrap;word-break:break-all}
+
+/* ── FORGE PANEL ── */
+#forge-wrap{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:calc(100vw - 40px);max-width:1400px;bottom:90px;z-index:15;display:none;flex-direction:column;background:rgba(0,0,0,.92);border:1px solid var(--border);border-radius:4px;backdrop-filter:blur(20px);overflow:hidden}
+#forge-toggle{position:fixed;bottom:16px;right:16px;z-index:25;background:rgba(0,0,0,.7);border:1px solid var(--border);color:rgba(0,245,255,.6);cursor:pointer;font-family:var(--mono);font-size:8px;letter-spacing:3px;text-transform:uppercase;padding:6px 18px;backdrop-filter:blur(12px);border-radius:3px;transition:all .3s}
+#forge-toggle:hover{color:var(--cyan);border-color:var(--cyan)}
+#forge-toggle.active{color:var(--cyan);border-color:var(--cyan);background:rgba(0,245,255,.08)}
+
+/* ── CODE MODULE CARD ── */
+.code-module{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;background:rgba(0,245,255,.03);cursor:pointer;transition:all .2s;margin-top:2px}
+.code-module:hover{border-color:var(--cyan);background:rgba(0,245,255,.07);box-shadow:0 0 14px rgba(0,245,255,.08)}
+.code-module .cmi{width:32px;height:32px;flex-shrink:0;border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--cyan);font-size:13px;font-family:var(--jb)}
+.code-module .cmf{flex:1;min-width:0}
+.code-module .cmt{font-size:11px;letter-spacing:1px;color:rgba(0,245,255,.9);font-weight:600}
+.code-module .cms{font-size:9px;letter-spacing:1px;color:rgba(0,245,255,.4);margin-top:2px;text-transform:uppercase}
+.code-module .cmb{flex-shrink:0;border:1px solid var(--border);color:var(--cyan);background:none;font-family:var(--mono);font-size:9px;letter-spacing:2px;padding:5px 10px;border-radius:3px;text-transform:uppercase;pointer-events:none}
+.code-module:hover .cmb{border-color:var(--cyan);background:rgba(0,245,255,.1)}
+
+/* ── TOASTS ── */
+#toasts{position:fixed;top:64px;left:20px;z-index:30;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.toast{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(0,245,255,.75);background:rgba(0,0,0,.8);border:1px solid var(--border);border-left:2px solid var(--cyan);padding:6px 12px;backdrop-filter:blur(10px);border-radius:2px;animation:ti .3s ease forwards}
+
+/* ── CODEMIRROR JARVIS THEME ── */
+.cm-s-jarvis.CodeMirror{background:transparent!important;font-family:'JetBrains Mono',monospace!important;font-size:12px;line-height:1.6;color:rgba(0,245,255,.85)}
+.cm-s-jarvis .CodeMirror-gutters{background:rgba(0,0,0,.4)!important;border-right:1px solid rgba(0,245,255,.12)!important}
+.cm-s-jarvis .CodeMirror-linenumber{color:rgba(0,245,255,.2)!important;font-size:11px}
+.cm-s-jarvis .CodeMirror-cursor{border-left:2px solid var(--cyan)!important}
+.cm-s-jarvis .CodeMirror-selected{background:rgba(0,245,255,.13)!important}
+.cm-s-jarvis .CodeMirror-activeline-background{background:rgba(0,245,255,.04)!important}
+.cm-s-jarvis .cm-tag{color:#7eb8f7;font-weight:600}
+.cm-s-jarvis .cm-attribute{color:#9d6eff}
+.cm-s-jarvis .cm-string{color:#00e5a0}
+.cm-s-jarvis .cm-comment{color:rgba(0,245,255,.25);font-style:italic}
+.cm-s-jarvis .cm-keyword{color:#00f5ff;font-weight:700}
+.cm-s-jarvis .cm-def,.cm-s-jarvis .cm-variable-2{color:#ffc247}
+.cm-s-jarvis .cm-number{color:#f97316}
+.cm-s-jarvis .cm-property{color:#9d6eff}
+.cm-s-jarvis .cm-atom{color:#00f5ff}
+.cm-s-jarvis .cm-bracket{color:rgba(0,245,255,.8)}
+.CodeMirror-scrollbar-filler,.CodeMirror-gutter-filler{background:transparent!important}
+.CodeMirror ::-webkit-scrollbar{width:4px;height:4px}
+.CodeMirror ::-webkit-scrollbar-thumb{background:rgba(0,245,255,.15);border-radius:2px}
+
+/* ── FORGE INNER UI ── */
+.fg-ibtn{background:none;border:1px solid rgba(0,245,255,.15);color:rgba(0,245,255,.45);cursor:pointer;padding:3px 9px;border-radius:2px;font-family:var(--mono);font-size:9px;letter-spacing:1px;transition:all .2s;white-space:nowrap}
+.fg-ibtn:hover{color:var(--cyan);border-color:var(--cyan)}
+.fg-ibtn.on{color:var(--cyan);border-color:var(--cyan);background:rgba(0,245,255,.08)}
+.fg-ibtn:disabled{opacity:.3;cursor:default;pointer-events:none}
+.fg-ftab{display:flex;align-items:center;gap:6px;padding:0 10px;height:36px;border-bottom:2px solid transparent;cursor:pointer;font-family:var(--mono);font-size:10px;letter-spacing:2px;color:rgba(0,245,255,.35);transition:all .2s;user-select:none}
+.fg-ftab:hover{color:rgba(0,245,255,.7)}
+.fg-ftab.active{color:var(--cyan);border-bottom-color:var(--cyan);background:rgba(0,245,255,.04)}
+.fg-vtab{display:flex;align-items:center;gap:5px;padding:0 10px;height:32px;border-bottom:2px solid transparent;cursor:pointer;font-size:9px;letter-spacing:2px;color:rgba(0,245,255,.35);font-family:var(--mono);transition:all .2s;user-select:none}
+.fg-vtab:hover{color:rgba(0,245,255,.7)}
+.fg-vtab.active{color:var(--cyan);border-bottom-color:var(--cyan)}
+.fg-sbtn{background:none;border:1px solid transparent;color:rgba(0,245,255,.35);cursor:pointer;width:28px;height:28px;border-radius:3px;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.fg-sbtn:hover{color:var(--cyan);background:rgba(0,245,255,.07)}
+.fg-sbtn.active{color:var(--cyan);border-color:rgba(0,245,255,.4);background:rgba(0,245,255,.09)}
+.fg-sinput{flex:1;background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.15);color:var(--cyan);font-family:var(--jb);font-size:10px;padding:4px 8px;outline:none;border-radius:2px;min-width:0}
+.fg-sinput:focus{border-color:rgba(0,245,255,.5)}
+.fg-tog{width:34px;height:18px;border-radius:9px;background:rgba(0,245,255,.1);border:1px solid rgba(0,245,255,.2);cursor:pointer;position:relative;transition:all .25s;flex-shrink:0}
+.fg-tog.on{background:rgba(0,245,255,.55);border-color:var(--cyan)}
+.fg-tog span{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:rgba(0,245,255,.5);transition:left .2s}
+.fg-tog.on span{left:18px;background:var(--cyan)}
+
+/* ── KEYFRAMES ── */
+@keyframes pdot{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes fs{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ti{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+@keyframes glitch{0%,92%,100%{text-shadow:0 0 40px var(--cyan),0 0 80px rgba(0,245,255,.3)}93%{text-shadow:-3px 0 #f00,3px 0 #0ff,0 0 40px var(--cyan)}94%{text-shadow:3px 0 #f00,-3px 0 #0ff}95%{text-shadow:0 0 40px var(--cyan)}}
+@keyframes dota{0%,80%,100%{transform:scale(.5);opacity:.3}40%{transform:scale(1);opacity:1}}
+.dot-a{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--cyan);animation:dota 1.2s ease-in-out infinite}
+#log::-webkit-scrollbar,#lp::-webkit-scrollbar{width:3px}
+#log::-webkit-scrollbar-thumb,#lp::-webkit-scrollbar-thumb{background:rgba(0,245,255,.15)}
+</style>
+</head>
+<body>
+<div id="sl"></div>
+<div class="corner tl"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24L0 0L24 0"/></svg></div>
+<div class="corner tr"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24L0 0L24 0"/></svg></div>
+<div class="corner bl"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24L0 0L24 0"/></svg></div>
+<div class="corner br"><svg width="24" height="24" fill="none" stroke-width="1"><path d="M0 24L0 0L24 0"/></svg></div>
+<canvas id="cvs"></canvas>
+
+<!-- INIT -->
+<div id="init">
+  <div class="ilogo">JARVIS</div>
+  <div class="isub">Just A Rather Very Intelligent System · F.O.R.G.E Edition</div>
+  <div class="init-status" id="init-msg">Ready to initialize</div>
+  <button id="ibtn">⚡ Initialize Neural Link</button>
+  <div style="font-size:8px;letter-spacing:2px;color:rgba(0,245,255,.2);text-align:center;max-width:380px;line-height:1.9;margin-top:8px">
+    All JARVIS AI responses render live inside F.O.R.G.E<br>
+    ☰ Engine → configure Ollama or Gemini AI to begin
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="logo">J.A.R.V.I.S // F.O.R.G.E</div>
+  <span style="font-size:8px;letter-spacing:2px;color:rgba(0,245,255,.2)">v5.0 NEURAL·CM</span>
+  <div class="sep"></div>
+  <div id="vol-bar-wrap">
+    <div class="vs" id="vs0"></div><div class="vs" id="vs1"></div><div class="vs" id="vs2"></div>
+    <div class="vs" id="vs3"></div><div class="vs" id="vs4"></div><div class="vs" id="vs5"></div>
+    <div class="vs" id="vs6"></div>
+  </div>
+  <div id="conn-badge"><div id="conn-dot"></div><span id="conn-label">OFFLINE</span></div>
+</div>
+
+<!-- ENGINE TOGGLE -->
+<button id="stog">☰ Engine</button>
+
+<!-- LEFT ENGINE PANEL -->
+<div id="lp">
+  <div>
+    <div class="lph">Active Engine</div>
+    <div class="pills">
+      <button class="pill active" id="p-ollama" onclick="J.setProvider('ollama')">Ollama</button>
+      <button class="pill" id="p-gemini" onclick="J.setProvider('gemini')">Gemini</button>
+    </div>
+  </div>
+  <div id="og">
+    <div class="lph">Ollama</div>
+    <div class="lf"><label>Host</label><input id="ohost" value="http://localhost:11434"/></div>
+    <div class="lf"><label>Model</label><input id="omodel" value="llama3.2" oninput="J.syncModel()"/></div>
+    <div class="lph" style="margin-top:5px">Quick Model</div>
+    <div class="pills" id="mpills">
+      <button class="pill active" onclick="J.pickModel('llama3.2')">llama3.2</button>
+      <button class="pill" onclick="J.pickModel('mistral')">mistral</button>
+      <button class="pill" onclick="J.pickModel('gemma3')">gemma3</button>
+      <button class="pill" onclick="J.pickModel('phi4')">phi4</button>
+      <button class="pill" onclick="J.pickModel('deepseek-r1')">deepseek-r1</button>
+      <button class="pill" onclick="J.pickModel('qwen2.5')">qwen2.5</button>
+    </div>
+    <div style="margin-top:6px">
+      <button class="tbtn" onclick="J.testOllama()">▶ Test Connection</button>
+      <div class="cstat" id="ostat">Status: Not Tested</div>
+    </div>
+  </div>
+  <div id="gg" style="display:none">
+    <div class="lph">Gemini AI</div>
+    <div class="lf"><label>API Key</label><input type="password" id="gkey" placeholder="AIza..." oninput="J.saveG()"/></div>
+    <div class="lf"><label>Model</label><input id="gmodel" value="gemini-2.0-flash" oninput="J.saveG()"/></div>
+    <div class="pills" id="gpills">
+      <button class="pill active" onclick="J.pickGModel('gemini-2.0-flash')">2.0-flash</button>
+      <button class="pill" onclick="J.pickGModel('gemini-2.5-flash')">2.5-flash</button>
+      <button class="pill" onclick="J.pickGModel('gemini-2.5-pro')">2.5-pro</button>
+    </div>
+    <div style="margin-top:6px">
+      <button class="tbtn" onclick="J.testGemini()">▶ Test Connection</button>
+      <div class="cstat" id="gstat">Enter API Key above</div>
+    </div>
+  </div>
+  <div>
+    <div class="lph">Voice</div>
+    <div class="lf"><label>Voice</label><select id="vsel"></select></div>
+    <div class="lf"><label>Rate <span id="rval">1.0</span></label>
+      <input type="range" id="vrate" min="0.5" max="2" step="0.1" value="1"
+        oninput="document.getElementById('rval').textContent=this.value" style="width:100%;accent-color:var(--cyan)"/>
+    </div>
+    <div class="lf"><label>Pitch <span id="pval">0.9</span></label>
+      <input type="range" id="vpitch" min="0.5" max="2" step="0.1" value="0.9"
+        oninput="document.getElementById('pval').textContent=this.value" style="width:100%;accent-color:var(--cyan)"/>
+    </div>
+    <button class="tbtn" onclick="J.testVoice()">▶ Test Voice</button>
+  </div>
+  <div>
+    <div class="lph">Forge Mode</div>
+    <div class="lf"><label>Output Mode</label>
+      <select id="forge-mode" onchange="J.setForgeMode(this.value)">
+        <option value="auto">Auto-Detect</option>
+        <option value="html">Live HTML Preview</option>
+        <option value="code">Code Response</option>
+      </select>
+    </div>
+    <div style="font-size:7px;color:rgba(0,245,255,.22);line-height:1.7;margin-top:3px">
+      Auto: detects HTML/code<br>HTML: always render preview<br>Code: raw in editor
+    </div>
+  </div>
+  <div>
+    <div class="lph">Session</div>
+    <button class="tbtn" onclick="J.clearHistory()" style="border-color:rgba(248,113,113,.5);color:rgba(248,113,113,.7)">✕ Clear History</button>
+  </div>
+</div>
+
+<!-- LOG TOGGLE -->
+<button id="ltog">Logs ›</button>
+
+<!-- TRANSCRIPT -->
+<div id="tp" class="panel">
+  <div class="ph">
+    <div class="dlive"></div>Session
+    <span class="sep"></span>
+    <span style="cursor:pointer;font-size:7px;letter-spacing:2px;color:rgba(0,245,255,.25)"
+      onclick="document.getElementById('log').innerHTML=''">CLEAR</span>
+  </div>
+  <div id="log"></div>
+  <div style="padding:6px 12px;border-top:1px solid var(--border)">
+    <div id="pin"></div><div id="pout"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<div id="sbar">Standby</div>
+
+<!-- FORGE TOGGLE -->
+<button id="forge-toggle">⊡ Show F.O.R.G.E</button>
+<!-- FORGE PANEL — built dynamically by mountForge() -->
+<div id="forge-wrap"></div>
+
+<!-- INPUT BAR -->
+<div id="inputbar" class="panel">
+  <button class="bbtn" id="mbtn" title="Mute/Unmute Mic">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" id="msvg">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+      <line x1="12" y1="19" x2="12" y2="22"/>
+    </svg>
+  </button>
+  <input id="txti" type="text" placeholder="Talk to JARVIS — code appears in F.O.R.G.E…"
+    autocomplete="off" spellcheck="false"/>
+  <button class="bbtn" id="sbtn" title="Send">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="22" y1="2" x2="11" y2="13"/>
+      <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+'use strict';
+/* ═══════════════════════════════════════════════
+   PARTICLE ENGINE
+═══════════════════════════════════════════════ */
+const canvas=document.getElementById('cvs'),cx=canvas.getContext('2d');
+let W,H,rx=0,ry=0,mX=0,mY=0,isAwake=false,smoothVol=0,engineReady=false;
+const N=10000,tN=7000;
+const pos=new Float32Array(N*3),stgt=new Float32Array(N*3),
+      ttgt=new Float32Array(tN*3),col=new Float32Array(N*3);
+
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight}
+
+function initParticles(){
+  for(let i=0;i<N;i++){
+    const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),
+          r=90+Math.random()*30,ii=i*3;
+    stgt[ii]=r*Math.sin(ph)*Math.cos(th);
+    stgt[ii+1]=r*Math.sin(ph)*Math.sin(th);
+    stgt[ii+2]=r*Math.cos(ph);
+    pos[ii]=stgt[ii]*3.5;pos[ii+1]=stgt[ii+1]*3.5;pos[ii+2]=stgt[ii+2]*3.5;
+    const p=Math.random();
+    col[ii]=.05+p*.05;col[ii+1]=.65+p*.35;col[ii+2]=.88+p*.12;
+  }
+  function raster(){
+    const o=document.createElement('canvas');o.width=900;o.height=220;
+    const oc=o.getContext('2d');
+    oc.fillStyle='white';oc.font='900 60px Orbitron,sans-serif';
+    oc.textAlign='center';oc.textBaseline='middle';
+    oc.fillText('J.A.R.V.I.S',450,110);
+    const img=oc.getImageData(0,0,900,220).data,pts=[];
+    for(let y=0;y<220;y++)
+      for(let x=0;x<900;x++)
+        if(img[(y*900+x)*4+3]>120)
+          pts.push({x:x-450,y:-(y-110),z:(Math.random()-.5)*10});
+    for(let i=pts.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [pts[i],pts[j]]=[pts[j],pts[i]];
+    }
+    for(let i=0;i<tN;i++){
+      const p=pts[i%pts.length];
+      ttgt[i*3]=p.x*1.05;ttgt[i*3+1]=p.y*1.05;ttgt[i*3+2]=p.z;
+    }
+  }
+  raster();document.fonts.ready.then(raster);
+}
+
+function proj(x,y,z){const fov=780,cz=480,s=fov/(fov+z+cz);return{x:x*s+W/2,y:-y*s+H/2,s};}
+
+function tick(now){
+  requestAnimationFrame(tick);
+  if(!engineReady)return;
+  cx.fillStyle='#000';cx.fillRect(0,0,W,H);cx.globalCompositeOperation='lighter';
+  rx+=(mY*.018-rx)*.05;ry+=(mX*.018-ry)*.05;
+  const cxr=Math.cos(rx),sxr=Math.sin(rx);
+  const ar=now*.00016,cya=Math.cos(ar+ry),sya=Math.sin(ar+ry);
+  const cym=Math.cos(ry),sym=Math.sin(ry);
+  const vol=smoothVol,exp=1+(isAwake?vol*7:0),jit=isAwake?vol*16:0;
+  for(let i=0;i<N;i++){
+    const ii=i*3,isTxt=i<tN,isOut=i>N*.68;
+    let tx,ty,tz;
+    if(isAwake&&isTxt){
+      tx=ttgt[ii]+(Math.random()-.5)*jit;
+      ty=ttgt[ii+1]+(Math.random()-.5)*(jit*.4);
+      tz=ttgt[ii+2];
+    }else{
+      tx=stgt[ii];ty=stgt[ii+1];tz=stgt[ii+2];
+      if(isOut&&isAwake){tx*=exp;ty*=exp;tz*=exp;}
+    }
+    const lr=(isAwake&&isTxt)?.085:.05;
+    pos[ii]+=(tx-pos[ii])*lr;pos[ii+1]+=(ty-pos[ii+1])*lr;pos[ii+2]+=(tz-pos[ii+2])*lr;
+    let x=pos[ii],y=pos[ii+1],z=pos[ii+2];
+    const cy2=isAwake&&isTxt?cym:cya,sy2=isAwake&&isTxt?sym:sya;
+    const x1=x*cy2+z*sy2,z1=z*cy2-x*sy2,y2=y*cxr-z1*sxr,z2=z1*cxr+y*sxr;
+    const p=proj(x1,y2,z2);
+    if(p.x<-20||p.x>W+20||p.y<-20||p.y>H+20)continue;
+    let br=.18+p.s*.82;
+    if(isTxt&&isAwake)br*=1.7;
+    if(isOut&&isAwake)br*=(.25+vol*3);
+    cx.fillStyle=`rgb(${Math.floor(col[ii]*255*br)},${Math.floor(col[ii+1]*255*br)},${Math.floor(col[ii+2]*255*br)})`;
+    const sz=(i%55===0?2.8:1.0)*p.s;
+    cx.fillRect(p.x-sz/2,p.y-sz/2,sz,sz);
+  }
+  cx.globalCompositeOperation='source-over';
+}
+window.addEventListener('resize',resize);
+window.addEventListener('mousemove',e=>{mX=(e.clientX-W/2)/38;mY=(e.clientY-H/2)/38});
+resize();requestAnimationFrame(tick);
+
+/* ═══════════════════════════════════════════════
+   AUDIO ANALYSER (mic volume visualiser)
+═══════════════════════════════════════════════ */
+let analyser=null,analyserData=null,micMuted=false;
+async function startAudio(){
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    const src=ac.createMediaStreamSource(stream);
+    analyser=ac.createAnalyser();analyser.fftSize=256;
+    analyserData=new Uint8Array(analyser.frequencyBinCount);
+    src.connect(analyser);
+    if(ac.state==='suspended')await ac.resume();
+    toast('Mic levels active');
+  }catch(e){console.warn('Audio analyser (non-fatal):',e);}
+}
+setInterval(()=>{
+  if(!analyser||micMuted){smoothVol=0;return;}
+  analyser.getByteFrequencyData(analyserData);
+  let s=0;for(const v of analyserData)s+=v;
+  const v=(s/analyserData.length)/140;
+  smoothVol+=(v-smoothVol)*.18;
+  updateVol(v);
+},30);
+
+/* ═══════════════════════════════════════════════
+   SPEECH-TO-TEXT
+═══════════════════════════════════════════════ */
+let recognition=null,sttRunning=false,sttRestartTm=null,sttEnabled=false,sttStarting=false;
+
+function startSTT(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('Voice recognition not supported — use Chrome/Edge');setStat('Voice unsupported — type instead');return;}
+  sttEnabled=true;
+  if(recognition){try{recognition.onend=null;recognition.onerror=null;recognition.abort();}catch(e){}}
+  recognition=new SR();
+  recognition.lang='en-US';recognition.continuous=true;
+  recognition.interimResults=true;recognition.maxAlternatives=1;
+  recognition.onstart=()=>{
+    sttRunning=true;sttStarting=false;setConn('connected');
+    if(!isAwake)setStat('Listening — speak to JARVIS…');
+    document.getElementById('mbtn').style.boxShadow='0 0 12px rgba(0,245,255,.6)';
+  };
+  recognition.onresult=(e)=>{
+    if(micMuted)return;
+    let interim='',final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal)final+=t;else interim+=t;
+    }
+    if(interim)document.getElementById('txti').placeholder='🎙 '+interim+'…';
+    if(final.trim()){
+      const txt=final.trim();
+      document.getElementById('txti').placeholder='Talk to JARVIS — code appears in F.O.R.G.E…';
+      document.getElementById('txti').value='';
+      addMsg('user',txt);ask(txt);
+    }
+  };
+  recognition.onerror=(e)=>{
+    sttRunning=false;sttStarting=false;
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      sttEnabled=false;toast('Mic permission denied');setStat('Mic denied — type instead');return;
+    }
+    if(e.error==='no-speech'||e.error==='aborted')return;
+    console.warn('STT:',e.error);toast('Voice error: '+e.error);
+  };
+  recognition.onend=()=>{
+    sttRunning=false;
+    document.getElementById('mbtn').style.boxShadow='';
+    if(sttEnabled&&!micMuted&&!isAwake&&!document.hidden){
+      clearTimeout(sttRestartTm);sttRestartTm=setTimeout(safeStartSTT,350);
+    }else if(!micMuted&&!isAwake){setStat('Standby — Listening');}
+  };
+  safeStartSTT();
+}
+function safeStartSTT(){
+  if(!recognition||sttRunning||sttStarting)return;
+  sttStarting=true;
+  try{recognition.start();}
+  catch(e){sttStarting=false;if(!/already started/i.test(e.message||''))console.warn('STT start:',e);}
+}
+function stopSTT(){
+  sttEnabled=false;clearTimeout(sttRestartTm);sttRunning=false;sttStarting=false;
+  if(recognition)try{recognition.stop();}catch(e){}
+  setStat('Mic muted');
+}
+
+/* ═══════════════════════════════════════════════
+   TEXT-TO-SPEECH
+═══════════════════════════════════════════════ */
+let synthTm=null;
+function populateVoices(){
+  const sel=document.getElementById('vsel');if(!sel)return;
+  const voices=window.speechSynthesis.getVoices();
+  sel.innerHTML='<option value="">Auto (Daniel/en-GB)</option>';
+  voices.forEach((v,i)=>{
+    const o=document.createElement('option');o.value=i;
+    o.textContent=`${v.name} (${v.lang})`;sel.appendChild(o);
+  });
+}
+window.speechSynthesis.onvoiceschanged=populateVoices;
+populateVoices();setTimeout(populateVoices,500);setTimeout(populateVoices,1500);
+
+function speak(text){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();clearInterval(synthTm);
+  if(recognition&&sttRunning)try{recognition.stop();}catch(e){}
+  const clean=text.replace(/<[^>]*>/g,'')
+    .replace(/```[\s\S]*?```/g,'[code block]')
+    .replace(/\[.*?\]/g,'').trim();
+  if(!clean)return;
+  const u=new SpeechSynthesisUtterance(clean);
+  const voices=window.speechSynthesis.getVoices();
+  const si=document.getElementById('vsel')?.value;
+  if(si&&si!==''){
+    u.voice=voices[parseInt(si)];
+  }else{
+    const pv=voices.find(v=>v.name==='Daniel')||
+             voices.find(v=>v.name.toLowerCase().includes('daniel'))||
+             voices.find(v=>v.lang==='en-GB')||
+             voices.find(v=>v.lang==='en-US')||
+             voices.find(v=>v.lang.startsWith('en'));
+    if(pv)u.voice=pv;
+  }
+  u.rate=parseFloat(document.getElementById('vrate')?.value)||1.0;
+  u.pitch=parseFloat(document.getElementById('vpitch')?.value)||0.9;
+  u.volume=1;
+  isAwake=true;setStat('JARVIS Speaking…');
+  const resumeSTT=()=>{
+    if(sttEnabled&&!micMuted){clearTimeout(sttRestartTm);sttRestartTm=setTimeout(safeStartSTT,400);}
+    else if(!micMuted)setStat('Standby — Listening');
+  };
+  synthTm=setInterval(()=>{
+    if(!window.speechSynthesis.speaking){clearInterval(synthTm);smoothVol=0;isAwake=false;resumeSTT();}
+    else smoothVol=0.08+Math.random()*0.14;
+  },80);
+  u.onend=()=>{clearInterval(synthTm);smoothVol=0;isAwake=false;resumeSTT();};
+  u.onerror=()=>{clearInterval(synthTm);smoothVol=0;isAwake=false;resumeSTT();};
+  setTimeout(()=>{try{window.speechSynthesis.speak(u);}
+    catch(e){console.warn('TTS:',e);isAwake=false;resumeSTT();}},60);
+  // Chrome bug workaround — speech halts after ~15s
+  const cwa=setInterval(()=>{
+    if(!window.speechSynthesis.speaking)clearInterval(cwa);
+    else{window.speechSynthesis.pause();window.speechSynthesis.resume();}
+  },10000);
+}
+
+/* ═══════════════════════════════════════════════
+   FORGE STATE
+═══════════════════════════════════════════════ */
+const TPL={
+html:`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>J.A.R.V.I.S — F.O.R.G.E</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Orbitron',sans-serif;background:radial-gradient(ellipse at center,#001a2e,#000);
+      min-height:100vh;display:flex;align-items:center;justify-content:center;color:#00f5ff;overflow:hidden}
+    .logo{font-size:3rem;font-weight:900;letter-spacing:12px;
+      text-shadow:0 0 40px #00f5ff,0 0 80px rgba(0,245,255,.3);margin-bottom:16px;text-align:center}
+    .sub{font-family:'Share Tech Mono',monospace;font-size:.7rem;letter-spacing:4px;
+      color:rgba(0,245,255,.35);text-align:center;margin-bottom:20px}
+    .status{font-family:'Share Tech Mono',monospace;font-size:.8rem;letter-spacing:2px;
+      color:rgba(0,245,255,.5);animation:p 2s infinite;text-align:center}
+    @keyframes p{0%,100%{opacity:1}50%{opacity:.4}}
+  </style>
+</head>
+<body>
+  <div>
+    <div class="logo">F.O.R.G.E</div>
+    <div class="sub">JARVIS NEURAL INTERFACE · READY</div>
+    <div class="status">▸ Ask JARVIS to build anything — it renders here</div>
+  </div>
+</body>
+</html>`,
+css:`/* F.O.R.G.E — CSS editor */
+:root{--primary:#00f5ff}
+body{background:#000;color:var(--primary);font-family:monospace;padding:20px}`,
+js:`// F.O.R.G.E — JavaScript editor
+// Ask JARVIS to generate code — it appears here automatically`
+};
+
+const FS={
+  files:{html:TPL.html,css:TPL.css,js:TPL.js},
+  activeFile:'html',
+  compiled:{html:TPL.html},
+  tokens:[],metrics:{elements:0,unique:0,lines:0},
+  compileTime:'—',
+  logs:[],
+  autoRun:false,fontSize:12,wordWrap:false,tabSize:2,syntaxHL:true,
+  consoleOpen:true,
+  showSearch:false,showReplace:false,
+  searchQ:'',replaceQ:'',searchIdx:0,caseSens:false,
+  aiPanel:null,aiLoading:false,aiResult:'',aiIssues:[],
+  chatHistory:[],
+  histories:{html:[TPL.html],css:[TPL.css],js:[TPL.js]},
+  histIdxs:{html:0,css:0,js:0},
+  previewMode:'desktop',
+  activeViewTab:'preview',
+  showSettings:false,
+  histTm:null,autoTm:null
+};
+
+const CM_MODE={html:'htmlmixed',css:'css',js:'javascript'};
+let cm=null,cmSuppress=false,forgeMounted=false;
+
+const gkey=()=>document.getElementById('gkey')?.value.trim()||'';
+const gmod=()=>document.getElementById('gmodel')?.value.trim()||'gemini-2.0-flash';
+
+/* ═══════════════════════════════════════════════
+   FORGE MOUNT
+═══════════════════════════════════════════════ */
+function mountForge(){
+  if(forgeMounted)return;
+  forgeMounted=true;
+  document.getElementById('forge-wrap').innerHTML=forgeHTML();
+  bindForge();
+  initCM();
+  fgCompile();
+  fgLog('F.O.R.G.E v5.0 · CodeMirror engine ready','ok');
+  fgLog('Ctrl+Enter compile · Ctrl+S save · Ctrl+F search','sys');
+}
+
+function forgeHTML(){
+  const hk=[['Ctrl+Enter','Compile'],['Ctrl+S','Save'],['Ctrl+Z','Undo'],['Ctrl+Y','Redo'],['Ctrl+F','Search'],['Tab','Indent']];
+  return`<style>
+  #fw{display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden}
+  #fg-top{display:flex;align-items:center;height:36px;background:rgba(0,0,0,.55);border-bottom:1px solid rgba(0,245,255,.14);padding:0 8px;gap:5px;flex-shrink:0;overflow:hidden}
+  #fg-main{flex:1;display:flex;overflow:hidden;min-height:0}
+  #fg-sidebar{width:36px;flex-shrink:0;background:rgba(0,0,0,.4);border-right:1px solid rgba(0,245,255,.1);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px}
+  #fg-ed-pane{width:48%;min-width:200px;display:flex;flex-direction:column;border-right:1px solid rgba(0,245,255,.1);flex-shrink:0}
+  #fg-cm-host{flex:1;overflow:hidden;display:flex;min-height:0}
+  #fg-cm-host .CodeMirror{flex:1;height:100%!important;width:100%!important}
+  #fg-view-pane{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+  #fg-vtab-bar{display:flex;align-items:center;height:32px;background:rgba(0,0,0,.4);border-bottom:1px solid rgba(0,245,255,.1);padding-left:4px;gap:1px;flex-shrink:0}
+  #fg-preview-wrap{flex:1;overflow:auto;padding:8px;display:flex;justify-content:center;align-items:flex-start}
+  #fg-frame-wrap{width:100%;height:100%;min-height:380px;background:#fff;border:1px solid rgba(0,245,255,.1);border-radius:2px;overflow:hidden;transition:width .3s,border-radius .3s}
+  #fg-preview-frame{width:100%;height:100%;border:none;display:block}
+  #fg-panel-ast,#fg-panel-tokens{flex:1;overflow-y:auto;padding:12px;display:none;font-family:'JetBrains Mono',monospace;font-size:10px}
+  #fg-ai-drawer{display:none;position:absolute;right:0;top:0;bottom:0;width:340px;background:rgba(0,0,0,.97);border-left:1px solid rgba(0,245,255,.2);flex-direction:column;z-index:10}
+  #fg-settings-drawer{display:none;width:220px;flex-shrink:0;background:rgba(0,0,0,.92);border-left:1px solid rgba(0,245,255,.14);overflow-y:auto;padding:12px;flex-direction:column;gap:10px;font-family:var(--mono)}
+  #fg-search-bar{display:none;padding:5px 8px;background:rgba(0,0,0,.45);border-bottom:1px solid rgba(0,245,255,.1);flex-direction:column;gap:4px;flex-shrink:0}
+  #fg-replace-row{display:none;gap:4px}
+  #fg-console{border-top:1px solid rgba(0,245,255,.1);background:rgba(0,0,0,.5);height:130px;transition:height .2s;flex-shrink:0}
+  #fg-con-head{display:flex;align-items:center;justify-content:space-between;padding:0 8px;height:28px;cursor:pointer;background:rgba(0,0,0,.35);user-select:none}
+  #fg-log-body{padding:4px 8px;overflow-y:auto;height:102px;font-family:'JetBrains Mono',monospace;font-size:10px;color:rgba(0,245,255,.6)}
+  #fg-footer{height:22px;background:rgba(0,245,255,.05);border-top:1px solid rgba(0,245,255,.1);display:flex;align-items:center;justify-content:space-between;padding:0 10px;flex-shrink:0;font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:1px}
+  #fg-ai-body{flex:1;overflow-y:auto;padding:12px}
+  #fg-ai-footer{padding:8px;border-top:1px solid rgba(0,245,255,.1);flex-shrink:0}
+  </style>
+  <div id="fw">
+    <div id="fg-top">
+      <span style="font-family:'Orbitron',sans-serif;font-size:9px;font-weight:900;letter-spacing:3px;color:var(--cyan);flex-shrink:0">F.O.R.G.E</span>
+      <div id="fg-tabs" style="display:flex;flex-shrink:0"></div>
+      <div style="flex:1"></div>
+      <span id="fg-metrics" style="font-size:8px;color:rgba(0,245,255,.3);letter-spacing:1px;white-space:nowrap;flex-shrink:0"></span>
+      <button class="fg-ibtn" id="fg-undo" title="Undo (Ctrl+Z)">↩</button>
+      <button class="fg-ibtn" id="fg-redo" title="Redo (Ctrl+Y)">↪</button>
+      <button class="fg-ibtn" id="fg-search-btn" title="Search (Ctrl+F)">⌕</button>
+      <button class="fg-ibtn" id="fg-auto-btn">⚡AUTO</button>
+      <button id="fg-compile-btn" style="background:linear-gradient(135deg,rgba(0,180,220,.85),rgba(0,245,255,.85));border:none;color:#000;padding:4px 13px;border-radius:2px;cursor:pointer;font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:2px;flex-shrink:0">▶ RUN</button>
+      <button class="fg-ibtn" id="fg-save-btn">⬇SAVE</button>
+      <button class="fg-ibtn" id="fg-export-btn">📦EXP</button>
+      <button class="fg-ibtn" id="fg-settings-btn">⚙</button>
+    </div>
+    <div id="fg-main">
+      <div id="fg-sidebar">
+        <button class="fg-sbtn" data-a="search" title="Search">⌕</button>
+        <button class="fg-sbtn" data-a="explain" title="AI Explain">✨</button>
+        <button class="fg-sbtn" data-a="fix" title="AI Fix">🔧</button>
+        <button class="fg-sbtn" data-a="chat" title="AI Chat">💬</button>
+        <div style="width:18px;height:1px;background:rgba(0,245,255,.1);margin:3px 0"></div>
+        <button class="fg-sbtn" data-a="ast" title="AST">🌿</button>
+        <button class="fg-sbtn" data-a="tokens" title="Tokens">≋</button>
+      </div>
+      <div id="fg-ed-pane">
+        <div id="fg-search-bar">
+          <div style="display:flex;gap:4px;align-items:center">
+            <input id="fg-sq" class="fg-sinput" placeholder="Search…"/>
+            <span id="fg-smatch" style="font-size:9px;color:var(--cyan);min-width:46px;flex-shrink:0">0</span>
+            <button class="fg-ibtn" id="fg-sprev">↑</button>
+            <button class="fg-ibtn" id="fg-snext">↓</button>
+            <button class="fg-ibtn" id="fg-scase" title="Case sensitive">Aa</button>
+            <button class="fg-ibtn" id="fg-srep-tog" title="Replace">⇄</button>
+            <button class="fg-ibtn" id="fg-sclose">✕</button>
+          </div>
+          <div id="fg-replace-row">
+            <input id="fg-rq" class="fg-sinput" placeholder="Replace with…"/>
+            <button class="fg-ibtn" id="fg-rep-all">Replace All</button>
+          </div>
+        </div>
+        <div id="fg-cm-host"></div>
+        <div id="fg-console">
+          <div id="fg-con-head">
+            <span id="fg-con-arrow" style="font-size:8px;letter-spacing:2px;color:rgba(0,245,255,.4)">▼ SYSTEM LOG</span>
+            <button id="fg-log-clear" style="background:none;border:none;color:rgba(0,245,255,.25);cursor:pointer;font-size:8px;font-family:var(--mono)">CLEAR</button>
+          </div>
+          <div id="fg-log-body"></div>
+        </div>
+      </div>
+      <div id="fg-view-pane">
+        <div id="fg-vtab-bar">
+          <div class="fg-vtab active" data-vt="preview">⊡ PREVIEW</div>
+          <div class="fg-vtab" data-vt="ast">🌿 AST</div>
+          <div class="fg-vtab" data-vt="tokens">≋ TOKENS</div>
+          <div style="flex:1"></div>
+          <div id="fg-pm-btns" style="display:flex;gap:3px;padding-right:6px"></div>
+        </div>
+        <div id="fg-panel-preview" style="flex:1;overflow:auto;padding:8px;display:flex;justify-content:center;align-items:flex-start">
+          <div id="fg-frame-wrap">
+            <iframe id="fg-frame" sandbox="allow-scripts allow-same-origin" title="F.O.R.G.E Preview"></iframe>
+          </div>
+        </div>
+        <div id="fg-panel-ast">
+          <div id="fg-ast-head" style="color:rgba(0,245,255,.3);font-size:8px;letter-spacing:3px;margin-bottom:10px">AST — 0 nodes</div>
+          <div id="fg-ast-body"></div>
+        </div>
+        <div id="fg-panel-tokens">
+          <div id="fg-tok-head" style="color:rgba(0,245,255,.3);font-size:8px;letter-spacing:3px;margin-bottom:10px">TOKENS — 0</div>
+          <div id="fg-tok-body"></div>
+        </div>
+        <div id="fg-ai-drawer">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid rgba(0,245,255,.1);background:rgba(0,245,255,.03);flex-shrink:0">
+            <span id="fg-ai-title" style="font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;color:var(--cyan)">AI</span>
+            <button id="fg-ai-close" class="fg-ibtn">✕</button>
+          </div>
+          <div id="fg-ai-body"></div>
+          <div id="fg-ai-footer"></div>
+        </div>
+      </div>
+      <div id="fg-settings-drawer">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span style="font-family:'Orbitron',sans-serif;font-size:9px;letter-spacing:2px;color:var(--cyan)">SETTINGS</span>
+          <button id="fg-set-close" class="fg-ibtn">✕</button>
+        </div>
+        <div>
+          <div style="font-size:8px;letter-spacing:2px;color:var(--cyan);margin-bottom:8px">EDITOR</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:9px;color:rgba(0,245,255,.5)">Font Size</span>
+            <div style="display:flex;gap:4px;align-items:center">
+              <button class="fg-ibtn" id="fg-fdec">−</button>
+              <span id="fg-fval" style="font-size:9px;color:var(--cyan);min-width:28px;text-align:center">12px</span>
+              <button class="fg-ibtn" id="fg-finc">+</button>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:9px;color:rgba(0,245,255,.5)">Tab Width</span>
+            <select id="fg-tabsz" style="background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.15);color:var(--cyan);font-family:var(--mono);font-size:8px;padding:2px 4px;outline:none">
+              <option value="2">2 spaces</option><option value="4">4 spaces</option>
+            </select>
+          </div>
+          <div id="fg-toggles"></div>
+        </div>
+        <div>
+          <div style="font-size:8px;letter-spacing:2px;color:var(--emerald);margin-bottom:5px">FORGE AI</div>
+          <div id="fg-ai-status" style="font-size:9px;color:rgba(0,245,255,.45);line-height:1.7">Uses JARVIS key from ☰ Engine</div>
+        </div>
+        <div>
+          <div style="font-size:8px;letter-spacing:2px;color:var(--cyan);margin-bottom:6px">HOTKEYS</div>
+          ${hk.map(([k,d])=>`<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:9px;color:rgba(0,245,255,.35)">${d}</span><span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--cyan);background:rgba(0,245,255,.06);padding:1px 5px;border-radius:2px">${k}</span></div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div id="fg-footer">
+      <div id="fg-foot-l" style="display:flex;gap:10px;color:rgba(0,245,255,.35)"></div>
+      <div id="fg-foot-r" style="display:flex;align-items:center;gap:6px;color:rgba(0,245,255,.35)"></div>
+    </div>
+  </div>`;
+}
+
+/* ─── CodeMirror init ─── */
+function initCM(){
+  const host=document.getElementById('fg-cm-host');
+  if(!host||cm)return;
+  cm=CodeMirror(host,{
+    value:FS.files[FS.activeFile],
+    mode:CM_MODE[FS.activeFile],
+    theme:'jarvis',
+    lineNumbers:true,
+    indentUnit:FS.tabSize,tabSize:FS.tabSize,indentWithTabs:false,
+    lineWrapping:FS.wordWrap,
+    matchBrackets:true,autoCloseBrackets:true,styleActiveLine:true,
+    extraKeys:{
+      'Ctrl-Z':()=>fgUndo(),'Cmd-Z':()=>fgUndo(),
+      'Ctrl-Y':()=>fgRedo(),'Shift-Ctrl-Z':()=>fgRedo(),'Shift-Cmd-Z':()=>fgRedo(),
+      'Ctrl-Enter':()=>fgCompile(),'Cmd-Enter':()=>fgCompile(),
+      'Ctrl-S':(_cm)=>{fgSave();return false;},'Cmd-S':(_cm)=>{fgSave();return false;},
+      'Ctrl-F':()=>fgToggleSearch(),'Cmd-F':()=>fgToggleSearch(),
+      'Escape':()=>{if(FS.showSearch)fgCloseSearch();}
+    }
+  });
+  cm.setSize('100%','100%');
+  cm.on('change',(_inst,_ch)=>{
+    if(cmSuppress)return;
+    const val=cm.getValue();
+    FS.files[FS.activeFile]=val;
+    fgStats();
+    clearTimeout(FS.histTm);
+    FS.histTm=setTimeout(()=>{
+      const idx=FS.histIdxs[FS.activeFile];
+      const hist=FS.histories[FS.activeFile];
+      const nh=[...hist.slice(0,idx+1),val].slice(-60);
+      FS.histories[FS.activeFile]=nh;
+      FS.histIdxs[FS.activeFile]=nh.length-1;
+      fgStats();
+    },300);
+    if(FS.autoRun){clearTimeout(FS.autoTm);FS.autoTm=setTimeout(()=>fgCompile(val),700);}
+  });
+  requestAnimationFrame(()=>cm.refresh());
+}
+
+function fgSetFile(key){
+  if(!cm)return;
+  cmSuppress=true;
+  cm.setOption('mode',FS.syntaxHL?CM_MODE[key]:null);
+  if(cm.getValue()!==FS.files[key]){cm.setValue(FS.files[key]);cm.setCursor({line:0,ch:0});}
+  cmSuppress=false;
+  cm.setOption('lineWrapping',FS.wordWrap);
+  cm.setOption('tabSize',FS.tabSize);cm.setOption('indentUnit',FS.tabSize);
+  cm.getWrapperElement().style.fontSize=FS.fontSize+'px';
+  requestAnimationFrame(()=>cm.refresh());
+}
+
+/* ─── Stats ─── */
+function fgStats(){
+  const code=FS.files[FS.activeFile],lines=code.split('\n').length;
+  const m=document.getElementById('fg-metrics');
+  if(m)m.textContent=`EL:${FS.metrics.elements} LN:${lines} TK:${FS.tokens.length} ${FS.compileTime}`;
+  const fl=document.getElementById('fg-foot-l');
+  if(fl)fl.innerHTML=`<span>FILE:<span style="color:var(--cyan)">${FS.activeFile.toUpperCase()}</span></span><span>LN:<span style="color:var(--cyan)">${lines}</span></span><span>TK:<span style="color:var(--cyan)">${FS.tokens.length}</span></span>`;
+  const fr=document.getElementById('fg-foot-r'),hk=!!gkey();
+  if(fr)fr.innerHTML=`<span style="width:5px;height:5px;border-radius:50%;background:${hk?'#00e5a0':'#ffc247'};display:inline-block"></span><span>${hk?'AI:'+gmod().toUpperCase():'AI: KEY REQUIRED (☰ Engine)'}</span>`;
+  const ub=document.getElementById('fg-undo'),rb=document.getElementById('fg-redo');
+  if(ub)ub.disabled=FS.histIdxs[FS.activeFile]<=0;
+  if(rb)rb.disabled=FS.histIdxs[FS.activeFile]>=(FS.histories[FS.activeFile]?.length||1)-1;
+  const as=document.getElementById('fg-ai-status');
+  if(as)as.textContent=hk?`Connected · ${gmod()}`:'No key — ☰ Engine → Gemini';
+}
+
+/* ─── Undo/Redo ─── */
+function fgUndo(){
+  const idx=FS.histIdxs[FS.activeFile];if(idx<=0)return;
+  FS.files[FS.activeFile]=FS.histories[FS.activeFile][idx-1];
+  FS.histIdxs[FS.activeFile]=idx-1;
+  fgSetFile(FS.activeFile);fgLog('Undo','sys');
+}
+function fgRedo(){
+  const idx=FS.histIdxs[FS.activeFile],h=FS.histories[FS.activeFile];
+  if(idx>=h.length-1)return;
+  FS.files[FS.activeFile]=h[idx+1];
+  FS.histIdxs[FS.activeFile]=idx+1;
+  fgSetFile(FS.activeFile);fgLog('Redo','sys');
+}
+
+/* ─── Save/Export ─── */
+function fgSave(){
+  const ext=FS.activeFile;
+  const blob=new Blob([FS.files[ext]],{type:'text/'+ext});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`forge_output.${ext}`;a.click();
+  fgLog(`Saved forge_output.${ext}`,'ok');
+}
+function fgExport(){
+  const sc='<'+'script>',se='<'+'/script>';
+  const body=FS.files.html.includes('<body')
+    ?FS.files.html.replace(/[\s\S]*<body[^>]*>([\s\S]*?)<\/body>[\s\S]*/i,'$1')
+    :FS.files.html;
+  const full=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${FS.files.css}</style></head><body>${body}${sc}${FS.files.js}${se}</body></html>`;
+  const blob=new Blob([full],{type:'text/html'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='forge_export.html';a.click();
+  fgLog('Bundle exported','ok');
+}
+
+/* ─── Compile & Preview ─── */
+function fgCompile(src){
+  const h=src!==undefined?(FS.activeFile==='html'?src:FS.files.html):FS.files.html;
+  const t0=performance.now();
+  try{
+    const toks=[],selfClose=new Set(['meta','link','br','hr','img','input','area','base','col','embed','param','source','track','wbr']);
+    let i=0;
+    while(i<h.length){
+      if(h[i]==='<'){
+        const end=h.indexOf('>',i);if(end===-1)break;
+        const raw=h.slice(i,end+1);
+        const isClose=raw[1]==='/';
+        const tn=raw.replace(/[<>\/]/g,'').split(/[\s>]/)[0].toLowerCase().replace(/[^a-z0-9-]/g,'');
+        const isSelf=raw[raw.length-2]==='/'||(!isClose&&selfClose.has(tn));
+        if(tn)toks.push({type:isClose?'CLOSE':isSelf?'SELF':'OPEN',tagName:tn,pos:i});
+        i=end+1;
+      }else{
+        let j=i;while(j<h.length&&h[j]!=='<')j++;
+        const txt=h.slice(i,j).trim();
+        if(txt)toks.push({type:'TEXT',val:txt,pos:i});i=j;
+      }
+    }
+    const tags=toks.filter(t=>t.type==='OPEN'||t.type==='SELF');
+    const unique=[...new Set(tags.map(t=>t.tagName))].filter(Boolean);
+    const dur=(performance.now()-t0).toFixed(1);
+    FS.tokens=toks;
+    FS.metrics={elements:tags.length,unique:unique.length,lines:h.split('\n').length};
+    FS.compileTime=dur+'ms';FS.compiled={html:h};
+    fgLog(`Compiled · ${toks.length} tokens · ${tags.length} elements · ${dur}ms`,'ok');
+    fgStats();fgRenderPreview();fgRenderPanel();
+  }catch(e){fgLog('Compile error: '+e.message,'err');}
+}
+
+function fgPreviewSrc(){
+  const sc='<'+'script>',se='<'+'/script>';
+  if(FS.activeFile==='html')return FS.compiled.html;
+  if(FS.activeFile==='css')return`<!DOCTYPE html><html><head><style>${FS.files.css}</style></head><body style="background:#000;color:#0ff;padding:20px;font-family:monospace"><div style="border:1px solid #0ff;padding:20px;max-width:400px;margin:20px auto">CSS Preview</div></body></html>`;
+  return`<!DOCTYPE html><html><body style="margin:0;background:#000">${sc}try{${FS.files.js}}catch(e){document.body.innerHTML='<pre style="color:red;padding:20px">'+e+'</pre>'}${se}</body></html>`;
+}
+function fgRenderPreview(){
+  const fr=document.getElementById('fg-frame');if(!fr)return;
+  fr.srcdoc=fgPreviewSrc();
+  const fw=document.getElementById('fg-frame-wrap');if(!fw)return;
+  const m=FS.previewMode;
+  fw.style.width=m==='desktop'?'100%':m==='tablet'?'768px':'375px';
+  fw.style.borderRadius=m!=='desktop'?'12px':'2px';
+}
+function fgRenderPanel(){
+  const t=FS.activeViewTab;
+  if(t==='preview')fgRenderPreview();
+  else if(t==='ast')fgRenderAST();
+  else if(t==='tokens')fgRenderTokens();
+}
+
+/* ─── AST / Tokens ─── */
+function eh(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fgRenderAST(){
+  const h=document.getElementById('fg-ast-head'),b=document.getElementById('fg-ast-body');
+  if(h)h.textContent=`AST — ${FS.metrics.elements} nodes`;
+  if(!b)return;
+  b.innerHTML=FS.tokens.filter(t=>t.type==='OPEN'||t.type==='SELF').slice(0,100)
+    .map(t=>`<div style="padding:3px 0;border-bottom:1px solid rgba(0,245,255,.04)"><span style="color:var(--cyan);font-weight:600">&lt;${eh(t.tagName)}&gt;</span><span style="color:rgba(0,245,255,.22);margin-left:8px;font-size:9px">@${t.pos}</span></div>`)
+    .join('');
+}
+function fgRenderTokens(){
+  const h=document.getElementById('fg-tok-head'),b=document.getElementById('fg-tok-body');
+  if(h)h.textContent=`TOKEN STREAM — ${FS.tokens.length} tokens`;
+  if(!b)return;
+  const tc={OPEN:'#00d4ff',CLOSE:'#0099cc',SELF:'#9d6eff',TEXT:'#00e5a0'};
+  b.innerHTML=FS.tokens.slice(0,100).map(t=>{
+    const c=tc[t.type]||'#7eb8f7';
+    return`<div style="padding:3px 8px;margin-bottom:3px;border:1px solid rgba(0,245,255,.06);border-radius:2px;display:flex;align-items:center;gap:8px"><span style="font-size:8px;padding:1px 6px;border-radius:2px;background:${c}22;color:${c};letter-spacing:1px">${t.type}</span>${t.tagName?`<span style="color:var(--cyan)">&lt;${eh(t.tagName)}&gt;</span>`:''}<span style="color:rgba(0,245,255,.18);font-size:8px;margin-left:auto">@${t.pos}</span></div>`;
+  }).join('')+(FS.tokens.length>100?`<div style="color:rgba(0,245,255,.25);padding:6px">…+${FS.tokens.length-100} more</div>`:'');
+}
+
+/* ─── Log ─── */
+function fgLog(msg,t='sys'){
+  FS.logs.push({msg,t,time:new Date().toLocaleTimeString()});
+  if(FS.logs.length>80)FS.logs.shift();
+  const b=document.getElementById('fg-log-body');if(!b)return;
+  b.innerHTML=FS.logs.map(l=>`<div style="display:flex;gap:8px;padding:1px 0"><span style="color:rgba(0,245,255,.18);flex-shrink:0">[${l.time}]</span><span style="color:${l.t==='err'?'#ff4d6d':l.t==='ok'?'#00e5a0':l.t==='warn'?'#ffc247':'#0099cc'}">${eh(l.msg)}</span></div>`).join('');
+  b.scrollTop=b.scrollHeight;
+}
+
+/* ─── Search ─── */
+function fgToggleSearch(){
+  FS.showSearch=!FS.showSearch;
+  const bar=document.getElementById('fg-search-bar');
+  if(bar)bar.style.display=FS.showSearch?'flex':'none';
+  if(FS.showSearch){
+    const si=document.getElementById('fg-sq');
+    if(si){si.value=FS.searchQ;si.focus();}
+  }
+}
+function fgCloseSearch(){
+  FS.showSearch=false;
+  const bar=document.getElementById('fg-search-bar');if(bar)bar.style.display='none';
+}
+function fgMatches(){
+  if(!FS.searchQ)return[];
+  try{
+    const pat=new RegExp(FS.searchQ.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),FS.caseSens?'g':'gi');
+    const code=FS.files[FS.activeFile],m=[];let r;
+    while((r=pat.exec(code))!==null){m.push({s:r.index,e:r.index+r[0].length});if(m.length>500)break;}
+    return m;
+  }catch{return[];}
+}
+function fgNavSearch(dir){
+  const m=fgMatches();if(!m.length)return;
+  FS.searchIdx=(FS.searchIdx+dir+m.length)%m.length;
+  const mt=m[FS.searchIdx];if(!cm)return;
+  cm.setSelection(cm.posFromIndex(mt.s),cm.posFromIndex(mt.e));
+  cm.scrollIntoView(null,60);fgSearchUI();
+}
+function fgSearchUI(){
+  const m=fgMatches(),cnt=m.length;
+  const el=document.getElementById('fg-smatch');
+  if(el)el.textContent=cnt?`${Math.min(FS.searchIdx+1,cnt)}/${cnt}`:'0';
+}
+
+/* ─── AI Panel ─── */
+function loadingDots(msg){
+  return`<div style="display:flex;gap:6px;align-items:center;color:rgba(0,245,255,.4);font-family:'JetBrains Mono',monospace;font-size:10px;padding:14px">
+    <span class="dot-a"></span><span class="dot-a" style="animation-delay:.18s"></span><span class="dot-a" style="animation-delay:.36s"></span>
+    <span style="margin-left:6px">${msg||'Processing…'}</span></div>`;
+}
+function fgOpenAI(panel){
+  FS.aiPanel=FS.aiPanel===panel?null:panel;
+  const d=document.getElementById('fg-ai-drawer');if(!d)return;
+  d.style.display=FS.aiPanel?'flex':'none';
+  const titles={explain:'✨ AI EXPLAIN',fix:'🔧 AUTO-FIX',chat:'💬 AI CHAT'};
+  const t=document.getElementById('fg-ai-title');if(t)t.textContent=titles[FS.aiPanel]||'AI';
+  document.querySelectorAll('.fg-sbtn').forEach(b=>{
+    const a=b.dataset.a;
+    b.classList.toggle('active',a===FS.aiPanel||(a==='ast'&&FS.activeViewTab==='ast')||(a==='tokens'&&FS.activeViewTab==='tokens'));
+  });
+  if(FS.aiPanel)fgDrawAI();
+}
+function fgDrawAI(){
+  const body=document.getElementById('fg-ai-body'),foot=document.getElementById('fg-ai-footer');
+  if(!body||!foot)return;
+  const hk=!!gkey();
+  if(!hk){
+    body.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;padding:20px"><div style="font-size:11px;color:rgba(0,245,255,.4);line-height:1.9">F.O.R.G.E AI uses the JARVIS Gemini key<br><span style="font-size:9px;color:rgba(0,245,255,.22)">Set it in ☰ Engine → Gemini</span></div></div>`;
+    foot.innerHTML='';return;
+  }
+  if(FS.aiPanel==='explain'){
+    body.innerHTML=FS.aiLoading?loadingDots('Analyzing…'):`<div style="font-size:11px;line-height:1.8;color:rgba(0,245,255,.75);font-family:'JetBrains Mono',monospace;padding-bottom:4px">${FS.aiResult?eh(FS.aiResult).replace(/\n/g,'<br>').replace(/\*\*([^*]+)\*\*/g,'<strong style="color:#fff">$1</strong>').replace(/`([^`]+)`/g,'<code style="color:var(--cyan);background:rgba(0,0,0,.4);padding:1px 4px">$1</code>'):'<span style="color:rgba(0,245,255,.22)">Click Explain below</span>'}</div>`;
+    foot.innerHTML=`<button id="fg-ai-exrun" style="width:100%;background:rgba(0,200,230,.14);border:1px solid rgba(0,245,255,.3);color:var(--cyan);padding:7px;border-radius:2px;cursor:pointer;font-family:var(--mono);font-size:9px;letter-spacing:2px">✨ EXPLAIN ${FS.activeFile.toUpperCase()}</button>`;
+    document.getElementById('fg-ai-exrun')?.addEventListener('click',fgAiExplain);
+  }else if(FS.aiPanel==='fix'){
+    let c='';
+    if(FS.aiLoading)c=loadingDots('Scanning…');
+    else if(!FS.aiIssues.length)c=`<div style="text-align:center;padding:24px;color:#00e5a0;font-size:12px">✔ No issues found</div>`;
+    else c=FS.aiIssues.map(iss=>`<div style="border-left:3px solid ${iss.type==='error'?'#ff4d6d':'#ffc247'};padding:6px 9px;background:rgba(0,0,0,.3);border-radius:0 2px 2px 0;margin-bottom:7px"><div style="font-size:8px;letter-spacing:1px;color:${iss.type==='error'?'#ff4d6d':'#ffc247'};margin-bottom:3px">[${(iss.type||'').toUpperCase()}]</div><div style="font-size:10px;color:rgba(0,245,255,.75);font-family:'JetBrains Mono',monospace;line-height:1.6">${eh(iss.msg)}</div>${iss.fix?`<pre style="margin-top:5px;background:rgba(0,229,160,.05);border:1px solid rgba(0,229,160,.2);color:#00e5a0;font-size:9px;padding:6px;border-radius:2px;overflow:auto;white-space:pre-wrap">${eh(iss.fix)}</pre>`:''}</div>`).join('');
+    body.innerHTML=c;
+    foot.innerHTML=(!FS.aiLoading&&FS.aiIssues.length?`<button id="fg-fixall" style="width:100%;background:rgba(0,229,160,.13);border:1px solid rgba(0,229,160,.3);color:#00e5a0;padding:6px;border-radius:2px;cursor:pointer;font-family:var(--mono);font-size:9px;letter-spacing:2px;margin-bottom:4px">✔ FIX ALL ${FS.aiIssues.length} ISSUES</button>`:'')+`<button id="fg-reanalyze" style="width:100%;background:rgba(0,180,220,.09);border:1px solid rgba(0,245,255,.15);color:var(--cyan);padding:5px;border-radius:2px;cursor:pointer;font-family:var(--mono);font-size:9px;letter-spacing:2px">🔧 RE-ANALYZE</button>`;
+    document.getElementById('fg-fixall')?.addEventListener('click',fgAiFixAll);
+    document.getElementById('fg-reanalyze')?.addEventListener('click',fgAiAutoFix);
+  }else if(FS.aiPanel==='chat'){
+    const msgs=FS.chatHistory.map(m=>`<div style="margin-bottom:9px"><span style="font-size:8px;letter-spacing:2px;color:${m.role==='user'?'rgba(0,245,255,.4)':'rgba(0,245,255,.65)'}">${m.role==='user'?'› YOU':'› FORGE AI'}</span><div style="font-size:10px;color:${m.role==='user'?'rgba(0,245,255,.7)':'rgba(0,245,255,.92)'};font-family:'JetBrains Mono',monospace;line-height:1.65;padding:4px 7px;border-left:2px solid ${m.role==='user'?'rgba(0,245,255,.15)':'var(--cyan)'};background:rgba(0,245,255,.02)">${eh(m.content).replace(/\n/g,'<br>')}</div></div>`).join('');
+    body.innerHTML=(FS.chatHistory.length===0?'<div style="color:rgba(0,245,255,.22);font-size:10px;font-family:\'JetBrains Mono\',monospace;font-style:italic">Ask anything about your code…</div>':'')+msgs+(FS.aiLoading?'<div style="color:rgba(0,245,255,.3);font-size:10px;font-family:\'JetBrains Mono\',monospace">Processing…</div>':'');
+    body.scrollTop=body.scrollHeight;
+    foot.innerHTML=`<div style="display:flex;gap:4px"><input id="fg-cinput" placeholder="Ask about code…" style="flex:1;background:rgba(0,0,0,.5);border:1px solid rgba(0,245,255,.15);color:var(--cyan);font-family:'JetBrains Mono',monospace;font-size:10px;padding:5px 8px;outline:none;border-radius:2px"/><button id="fg-csend" class="fg-ibtn">→</button></div>`;
+    document.getElementById('fg-cinput')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();fgAiChat();}});
+    document.getElementById('fg-csend')?.addEventListener('click',fgAiChat);
+  }
+}
+
+/* ─── Gemini (uses shared JARVIS key) ─── */
+async function fgCallGemini(prompt,maxTok=1000){
+  const key=gkey();if(!key)throw new Error('No Gemini key — ☰ Engine → Gemini');
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gmod()}:generateContent?key=${key}`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:maxTok}})
+  });
+  const d=await r.json();
+  if(d.error)throw new Error(d.error.message);
+  return d.candidates?.[0]?.content?.parts?.[0]?.text??'';
+}
+async function fgAiExplain(){
+  if(!gkey())return;
+  FS.aiLoading=true;FS.aiResult='';fgDrawAI();
+  try{
+    FS.aiResult=await fgCallGemini(`Explain this ${FS.activeFile.toUpperCase()} code concisely:\n\`\`\`${FS.activeFile}\n${FS.files[FS.activeFile].substring(0,2000)}\n\`\`\`\nUnder 200 words. Use **bold** for key terms.`);
+    fgLog('AI explanation ready','ok');
+  }catch(e){FS.aiResult='Error: '+e.message;fgLog('AI error: '+e.message,'err');}
+  FS.aiLoading=false;fgDrawAI();
+}
+async function fgAiAutoFix(){
+  if(!gkey())return;
+  FS.aiLoading=true;FS.aiIssues=[];fgDrawAI();
+  try{
+    const r=await fgCallGemini(`Analyze for bugs:\n\`\`\`${FS.activeFile}\n${FS.files[FS.activeFile].slice(0,3000)}\n\`\`\`\nReturn ONLY valid JSON (no markdown): {"issues":[{"type":"error|warn|info","line":null,"msg":"description","fix":"snippet"}]}. Max 8 issues.`);
+    const parsed=JSON.parse(r.replace(/```json?|```/g,'').trim());
+    FS.aiIssues=parsed.issues||[];
+    fgLog(`Found ${FS.aiIssues.length} issue(s)`,'ok');
+  }catch(e){FS.aiIssues=[{type:'error',msg:'Analysis failed: '+e.message}];fgLog('Analysis error','err');}
+  FS.aiLoading=false;fgDrawAI();
+}
+async function fgAiFixAll(){
+  if(!FS.aiIssues.length||!gkey())return;
+  FS.aiLoading=true;fgDrawAI();
+  try{
+    const fixed=await fgCallGemini(`Fix ALL these issues in this ${FS.activeFile} code:\n${FS.aiIssues.map((x,n)=>`${n+1}. ${x.msg}`).join('\n')}\n\nCode:\n${FS.files[FS.activeFile]}\n\nReturn ONLY fixed code, no markdown.`,2000);
+    if(fixed.trim()){
+      FS.files[FS.activeFile]=fixed;fgSetFile(FS.activeFile);
+      fgLog('All issues fixed','ok');FS.aiIssues=[];FS.aiPanel=null;
+      const d=document.getElementById('fg-ai-drawer');if(d)d.style.display='none';
+    }
+  }catch(e){fgLog('Fix error: '+e.message,'err');}
+  FS.aiLoading=false;fgDrawAI();
+}
+async function fgAiChat(){
+  const ci=document.getElementById('fg-cinput');if(!ci)return;
+  const msg=ci.value.trim();if(!msg||FS.aiLoading)return;
+  ci.value='';
+  FS.chatHistory.push({role:'user',content:msg});
+  FS.aiLoading=true;fgDrawAI();
+  try{
+    const reply=await fgCallGemini(`Code context (${FS.activeFile}):\n\`\`\`${FS.activeFile}\n${FS.files[FS.activeFile].slice(0,1500)}\n\`\`\`\n\nUser: ${msg}\n\nBe concise and precise.`);
+    FS.chatHistory.push({role:'assistant',content:reply});
+  }catch(e){FS.chatHistory.push({role:'assistant',content:'⚠ Error: '+e.message});}
+  FS.aiLoading=false;fgDrawAI();
+}
+
+/* ─── Vtabs ─── */
+function fgVtabs(){
+  document.querySelectorAll('.fg-vtab').forEach(t=>t.classList.toggle('active',t.dataset.vt===FS.activeViewTab));
+  ['preview','ast','tokens'].forEach(id=>{
+    const el=document.getElementById('fg-panel-'+id);
+    if(el)el.style.display=FS.activeViewTab===id?'flex':'none';
+  });
+  const pm=document.getElementById('fg-pm-btns');
+  if(pm)pm.style.display=FS.activeViewTab==='preview'?'flex':'none';
+}
+
+/* ─── Bind all forge events ─── */
+function bindForge(){
+  /* File tabs */
+  const tabsEl=document.getElementById('fg-tabs');
+  const fileColors={html:'#e06c75',css:'#7eb8f7',js:'#ffc247'};
+  const tabLabels={html:'INDEX.html',css:'STYLE.css',js:'MAIN.js'};
+  ['html','css','js'].forEach(f=>{
+    const tab=document.createElement('div');
+    tab.className='fg-ftab'+(FS.activeFile===f?' active':'');
+    tab.innerHTML=`<div style="width:6px;height:6px;border-radius:50%;background:${fileColors[f]}"></div>${tabLabels[f]}`;
+    tab.addEventListener('click',()=>{
+      FS.activeFile=f;
+      document.querySelectorAll('.fg-ftab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      fgSetFile(f);FS.activeViewTab='preview';fgVtabs();fgRenderPreview();fgStats();
+      if(cm)cm.focus();
+    });
+    tabsEl?.appendChild(tab);
+  });
+  /* Preview mode buttons */
+  const pmg=document.getElementById('fg-pm-btns');
+  ['desktop','tablet','mobile'].forEach(m=>{
+    const btn=document.createElement('button');
+    btn.className='fg-ibtn'+(FS.previewMode===m?' on':'');
+    btn.textContent=m[0].toUpperCase()+m.slice(1);
+    btn.addEventListener('click',()=>{
+      FS.previewMode=m;
+      document.querySelectorAll('#fg-pm-btns .fg-ibtn').forEach(b=>b.classList.toggle('on',b===btn));
+      fgRenderPreview();
+    });
+    pmg?.appendChild(btn);
+  });
+  /* View tabs */
+  document.querySelectorAll('.fg-vtab').forEach(tab=>{
+    tab.addEventListener('click',()=>{FS.activeViewTab=tab.dataset.vt;fgVtabs();fgRenderPanel();});
+  });
+  /* Toolbar */
+  document.getElementById('fg-undo')?.addEventListener('click',fgUndo);
+  document.getElementById('fg-redo')?.addEventListener('click',fgRedo);
+  document.getElementById('fg-compile-btn')?.addEventListener('click',()=>fgCompile());
+  document.getElementById('fg-save-btn')?.addEventListener('click',fgSave);
+  document.getElementById('fg-export-btn')?.addEventListener('click',fgExport);
+  document.getElementById('fg-search-btn')?.addEventListener('click',fgToggleSearch);
+  document.getElementById('fg-auto-btn')?.addEventListener('click',()=>{
+    FS.autoRun=!FS.autoRun;
+    document.getElementById('fg-auto-btn')?.classList.toggle('on',FS.autoRun);
+  });
+  document.getElementById('fg-settings-btn')?.addEventListener('click',()=>{
+    FS.showSettings=!FS.showSettings;
+    const s=document.getElementById('fg-settings-drawer');
+    if(s)s.style.display=FS.showSettings?'flex':'none';
+  });
+  document.getElementById('fg-set-close')?.addEventListener('click',()=>{
+    FS.showSettings=false;
+    const s=document.getElementById('fg-settings-drawer');if(s)s.style.display='none';
+  });
+  /* Console toggle */
+  document.getElementById('fg-con-head')?.addEventListener('click',()=>{
+    FS.consoleOpen=!FS.consoleOpen;
+    const cw=document.getElementById('fg-console');
+    const lb=document.getElementById('fg-log-body');
+    const ca=document.getElementById('fg-con-arrow');
+    if(cw)cw.style.height=FS.consoleOpen?'130px':'28px';
+    if(lb)lb.style.display=FS.consoleOpen?'block':'none';
+    if(ca)ca.textContent=(FS.consoleOpen?'▼':'▲')+' SYSTEM LOG';
+    if(cm){requestAnimationFrame(()=>cm.refresh());setTimeout(()=>cm.refresh(),230);}
+  });
+  document.getElementById('fg-log-clear')?.addEventListener('click',e=>{
+    e.stopPropagation();FS.logs=[];
+    const b=document.getElementById('fg-log-body');if(b)b.innerHTML='';
+  });
+  /* Search */
+  document.getElementById('fg-sq')?.addEventListener('input',e=>{FS.searchQ=e.target.value;FS.searchIdx=0;fgSearchUI();});
+  document.getElementById('fg-sq')?.addEventListener('keydown',e=>{
+    if(e.key==='Enter')fgNavSearch(e.shiftKey?-1:1);
+    if(e.key==='Escape')fgCloseSearch();
+  });
+  document.getElementById('fg-sprev')?.addEventListener('click',()=>fgNavSearch(-1));
+  document.getElementById('fg-snext')?.addEventListener('click',()=>fgNavSearch(1));
+  document.getElementById('fg-scase')?.addEventListener('click',()=>{
+    FS.caseSens=!FS.caseSens;
+    document.getElementById('fg-scase')?.classList.toggle('on',FS.caseSens);
+    fgSearchUI();
+  });
+  document.getElementById('fg-srep-tog')?.addEventListener('click',()=>{
+    FS.showReplace=!FS.showReplace;
+    const rr=document.getElementById('fg-replace-row');if(rr)rr.style.display=FS.showReplace?'flex':'none';
+  });
+  document.getElementById('fg-sclose')?.addEventListener('click',fgCloseSearch);
+  document.getElementById('fg-rq')?.addEventListener('input',e=>{FS.replaceQ=e.target.value;});
+  document.getElementById('fg-rep-all')?.addEventListener('click',()=>{
+    if(!FS.searchQ)return;
+    const pat=new RegExp(FS.searchQ.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),FS.caseSens?'g':'gi');
+    const cnt=(FS.files[FS.activeFile].match(pat)||[]).length;
+    FS.files[FS.activeFile]=FS.files[FS.activeFile].replace(pat,FS.replaceQ);
+    fgSetFile(FS.activeFile);fgLog(`Replaced ${cnt} occurrences`,'ok');fgSearchUI();
+  });
+  /* Sidebar buttons */
+  document.querySelectorAll('.fg-sbtn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const a=btn.dataset.a;
+      if(a==='search')fgToggleSearch();
+      else if(a==='explain'){fgOpenAI('explain');if(gkey())fgAiExplain();}
+      else if(a==='fix'){fgOpenAI('fix');if(gkey())fgAiAutoFix();}
+      else if(a==='chat')fgOpenAI('chat');
+      else if(a==='ast'){FS.activeViewTab='ast';fgVtabs();fgRenderAST();document.querySelectorAll('.fg-sbtn').forEach(b=>b.classList.toggle('active',b.dataset.a==='ast'));}
+      else if(a==='tokens'){FS.activeViewTab='tokens';fgVtabs();fgRenderTokens();document.querySelectorAll('.fg-sbtn').forEach(b=>b.classList.toggle('active',b.dataset.a==='tokens'));}
+    });
+  });
+  /* AI drawer close */
+  document.getElementById('fg-ai-close')?.addEventListener('click',()=>{
+    FS.aiPanel=null;
+    const d=document.getElementById('fg-ai-drawer');if(d)d.style.display='none';
+    document.querySelectorAll('.fg-sbtn').forEach(b=>b.classList.remove('active'));
+  });
+  /* Settings toggles */
+  const togsEl=document.getElementById('fg-toggles');
+  [['Syntax HL','syntaxHL'],['Word Wrap','wordWrap'],['Auto Compile','autoRun'],['Log Panel','consoleOpen']].forEach(([label,key])=>{
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px';
+    row.innerHTML=`<span style="font-size:9px;color:rgba(0,245,255,.5)">${label}</span><button class="fg-tog${FS[key]?' on':''}" data-k="${key}"><span></span></button>`;
+    row.querySelector('button').addEventListener('click',e=>{
+      const k=e.currentTarget.dataset.k;FS[k]=!FS[k];
+      e.currentTarget.classList.toggle('on',FS[k]);
+      if(k==='wordWrap'&&cm)cm.setOption('lineWrapping',FS.wordWrap);
+      if(k==='syntaxHL'&&cm)cm.setOption('mode',FS.syntaxHL?CM_MODE[FS.activeFile]:null);
+      if(k==='consoleOpen'){
+        const cw=document.getElementById('fg-console'),lb=document.getElementById('fg-log-body');
+        if(cw)cw.style.height=FS.consoleOpen?'130px':'28px';
+        if(lb)lb.style.display=FS.consoleOpen?'block':'none';
+        if(cm){requestAnimationFrame(()=>cm.refresh());setTimeout(()=>cm.refresh(),230);}
+      }
+    });
+    togsEl?.appendChild(row);
+  });
+  /* Font size */
+  document.getElementById('fg-fdec')?.addEventListener('click',()=>{
+    FS.fontSize=Math.max(9,FS.fontSize-.5);
+    const fv=document.getElementById('fg-fval');if(fv)fv.textContent=FS.fontSize+'px';
+    if(cm)cm.getWrapperElement().style.fontSize=FS.fontSize+'px';
+  });
+  document.getElementById('fg-finc')?.addEventListener('click',()=>{
+    FS.fontSize=Math.min(18,FS.fontSize+.5);
+    const fv=document.getElementById('fg-fval');if(fv)fv.textContent=FS.fontSize+'px';
+    if(cm)cm.getWrapperElement().style.fontSize=FS.fontSize+'px';
+  });
+  document.getElementById('fg-tabsz')?.addEventListener('change',e=>{
+    FS.tabSize=+e.target.value;
+    if(cm){cm.setOption('tabSize',FS.tabSize);cm.setOption('indentUnit',FS.tabSize);}
+  });
+  /* Init view state */
+  fgVtabs();fgStats();
+}
+
+/* ─── Show/Hide/Toggle Forge ─── */
+function updateForgeTog(){
+  const fw=document.getElementById('forge-wrap');
+  const btn=document.getElementById('forge-toggle');
+  const open=fw.style.display==='flex';
+  btn.textContent=open?'✕ Hide F.O.R.G.E':'⊡ Show F.O.R.G.E';
+  btn.classList.toggle('active',open);
+  if(open&&cm){requestAnimationFrame(()=>cm.refresh());setTimeout(()=>cm.refresh(),260);}
+}
+function showForge(fileKey){
+  mountForge();
+  const fw=document.getElementById('forge-wrap');fw.style.display='flex';
+  if(fileKey&&fileKey!==FS.activeFile){
+    FS.activeFile=fileKey;
+    document.querySelectorAll('.fg-ftab').forEach((t,i)=>t.classList.toggle('active',['html','css','js'][i]===fileKey));
+    fgSetFile(fileKey);FS.activeViewTab='preview';fgVtabs();fgRenderPreview();fgStats();
+  }
+  updateForgeTog();
+}
+function hideForge(){document.getElementById('forge-wrap').style.display='none';updateForgeTog();}
+function toggleForge(){const fw=document.getElementById('forge-wrap');fw.style.display==='flex'?hideForge():showForge();}
+
+/* ─── Code module card (clickable in transcript) ─── */
+function addCodeModule(fileKey,title){
+  const logEl=document.getElementById('log');
+  const d=document.createElement('div');d.className='msg assistant';
+  d.innerHTML=`<span class="role">› JARVIS</span>
+    <div class="code-module" data-f="${fileKey}">
+      <div class="cmi">&lt;/&gt;</div>
+      <div class="cmf"><div class="cmt">${title||'Jarvis'}</div><div class="cms">Code · ${fileKey.toUpperCase()}</div></div>
+      <button class="cmb">Open ›</button>
+    </div>`;
+  d.querySelector('.code-module').addEventListener('click',()=>showForge(fileKey));
+  logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;
+  if(!document.getElementById('tp').classList.contains('open'))toggleLog();
+}
+
+/* ═══════════════════════════════════════════════
+   CONVERSATION ENGINE
+═══════════════════════════════════════════════ */
+const SYS=`You are J.A.R.V.I.S. (Just A Rather Very Intelligent System) from Iron Man, integrated with the F.O.R.G.E web studio.
+
+When asked to create, build, or generate any web content, UI, animation, visualization, game, or app:
+- Respond with VALID COMPLETE standalone HTML (<!DOCTYPE html><html>…</html>)
+- Make it visually stunning with dark backgrounds, cyan/blue glows, sci-fi aesthetic
+- All CSS and JS must be inline within the HTML
+
+When NOT generating code (casual chat, questions, analysis):
+- Be concise (2-3 sentences), professional, slightly formal
+- Address user as "Sir"
+- Do NOT use code blocks in your response
+
+FORGE_MODE context:
+- auto: detect from message — if building/creating → HTML; else → chat
+- html: always generate full HTML
+- code: generate raw code in editor`;
+
+let history=[],busy=false,provider='ollama',jModel='llama3.2',forgeMode='auto';
+
+function buildHistory(txt){
+  history.push({role:'user',content:txt});
+  if(history.length>30)history=history.slice(-30);
+  return history;
+}
+function recordReply(txt){history.push({role:'assistant',content:txt});}
+
+async function queryOllama(txt){
+  const host=document.getElementById('ohost').value.trim()||'http://localhost:11434';
+  const msgs=buildHistory(txt);
+  const r=await fetch(host+'/api/chat',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:jModel,messages:[{role:'system',content:SYS+'\n\nFORGE_MODE: '+forgeMode},...msgs],stream:false})
+  });
+  if(r.status===404)throw new Error(`Model "${jModel}" not installed. Run: ollama pull ${jModel}`);
+  if(!r.ok)throw new Error('Ollama HTTP '+r.status);
+  const d=await r.json();
+  const rep=d?.message?.content||'No response.';
+  recordReply(rep);return rep;
+}
+
+async function callSharedGemini(messages,sysPr,maxTok=4096){
+  const key=gkey();if(!key)throw new Error('Gemini key missing — ☰ Engine → Gemini');
+  const gm=gmod();
+  const contents=messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));
+  const body={contents,generationConfig:{maxOutputTokens:maxTok,temperature:0.4}};
+  if(sysPr)body.systemInstruction={parts:[{text:sysPr}]};
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent?key=${key}`,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e?.error?.message||'Gemini HTTP '+r.status);}
+  const d=await r.json();
+  return d?.candidates?.[0]?.content?.parts?.[0]?.text||'No response.';
+}
+
+async function queryGemini(txt){
+  const msgs=buildHistory(txt);
+  const rep=await callSharedGemini(msgs,SYS+'\n\nFORGE_MODE: '+forgeMode,4096);
+  recordReply(rep);return rep;
+}
+
+function extractCode(text){
+  const hm=text.match(/```html\s*([\s\S]*?)```/i);
+  if(hm)return{type:'html',code:hm[1].trim()};
+  const cm2=text.match(/```(\w+)?\s*([\s\S]*?)```/);
+  if(cm2)return{type:cm2[1]||'text',code:cm2[2].trim()};
+  const t=text.trim();
+  if(t.toLowerCase().startsWith('<!doctype')||t.startsWith('<html'))return{type:'html',code:t};
+  return null;
+}
+function shouldGoToForge(text,mode){
+  if(mode==='html')return true;
+  if(mode==='code')return false;
+  const t=text.trim();
+  if(t.toLowerCase().startsWith('<!doctype')||t.startsWith('<html'))return true;
+  if(/```html/i.test(text))return true;
+  return false;
+}
+
+async function ask(txt){
+  if(busy)return;busy=true;setStat('Processing…');
+  document.getElementById('pin').textContent='› '+txt.slice(0,50)+'…';
+  try{
+    const rep=provider==='gemini'?await queryGemini(txt):await queryOllama(txt);
+    document.getElementById('pin').textContent='';
+    document.getElementById('pout').textContent=rep.slice(0,80)+'…';
+    const goForge=shouldGoToForge(rep,forgeMode);
+    let displayText=rep;
+    if(goForge){
+      const extracted=extractCode(rep);
+      const t=rep.trim();
+      const htmlCode=extracted?.type==='html'?extracted.code:(t.startsWith('<!doctype')||t.startsWith('<html')?t:null);
+      if(htmlCode){
+        /* Push code into FORGE state */
+        FS.files.html=htmlCode;
+        FS.histories.html=[...FS.histories.html,htmlCode].slice(-60);
+        FS.histIdxs.html=FS.histories.html.length-1;
+        FS.compiled={html:htmlCode};
+        if(forgeMounted){
+          fgSetFile('html');FS.activeFile='html';
+          document.querySelectorAll('.fg-ftab').forEach((tb,i)=>tb.classList.toggle('active',i===0));
+          FS.activeViewTab='preview';fgVtabs();fgRenderPreview();fgStats();
+        }
+        addMsg('assistant','Code generated and deployed to F.O.R.G.E, Sir.');
+        addCodeModule('html','Jarvis');
+        toast('Code ready — click "Open ›" or ⊡ Show F.O.R.G.E');
+        displayText=null;
+      }else if(extracted){
+        const lang=extracted.type;
+        const fk=lang==='css'?'css':(lang==='javascript'||lang==='js')?'js':'html';
+        FS.files[fk]=extracted.code;
+        FS.histories[fk]=[...FS.histories[fk],extracted.code].slice(-60);
+        FS.histIdxs[fk]=FS.histories[fk].length-1;
+        if(forgeMounted)fgSetFile(fk);
+        addMsg('assistant','Code generated, Sir.');
+        addCodeModule(fk,'Jarvis');
+        toast('Code ready in F.O.R.G.E');
+        displayText=null;
+      }
+    }
+    if(displayText!==null)addMsg('assistant',displayText);
+    setStat('JARVIS Speaking…');
+    speak(goForge?'Code deployed to F.O.R.G.E, Sir.':rep);
+    setTimeout(()=>{document.getElementById('pout').textContent='';setStat('Standby — Listening');},2500);
+  }catch(e){
+    document.getElementById('pin').textContent='';
+    addMsg('assistant','⚠ '+e.message);
+    toast('Error: '+e.message.slice(0,60));setStat('Error — check Engine');
+    speak('I encountered an error, Sir. '+e.message.slice(0,120));
+  }finally{busy=false;}
+}
+
+/* ═══════════════════════════════════════════════
+   UI UTILITIES
+═══════════════════════════════════════════════ */
+function setConn(s){document.getElementById('conn-dot').className=s;document.getElementById('conn-label').textContent=s.toUpperCase();}
+function setStat(t){const e=document.getElementById('sbar');e.textContent=t;e.classList.toggle('active',t!=='Standby');}
+
+function addMsg(role,text){
+  const logEl=document.getElementById('log'),d=document.createElement('div');
+  d.className='msg '+role;
+  const safe=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  d.innerHTML=`<span class="role">${role==='user'?'› You':'› JARVIS'}</span><div class="bubble">${safe}</div>`;
+  logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;
+  if(!document.getElementById('tp').classList.contains('open'))toggleLog();
+}
+
+function toast(msg){
+  const e=document.createElement('div');e.className='toast';e.textContent=msg;
+  document.getElementById('toasts').appendChild(e);
+  setTimeout(()=>{e.style.cssText='opacity:0;transition:opacity .4s';setTimeout(()=>e.remove(),420);},3500);
+}
+
+const vsegs=[...Array(7)].map((_,i)=>document.getElementById('vs'+i));
+function updateVol(v){
+  const heights=[4,6,10,16,10,6,4];
+  vsegs.forEach((s,i)=>{
+    if(!s)return;
+    const active=v*140>i*20;
+    s.style.height=Math.min(22,active?Math.round(heights[i]*(0.6+v)):4)+'px';
+    s.style.background=active?'rgba(0,245,255,.7)':'rgba(0,245,255,.12)';
+  });
+}
+
+let logOpen=false,lpOpen=false;
+function toggleLog(){
+  logOpen=!logOpen;
+  document.getElementById('tp').classList.toggle('open',logOpen);
+  document.getElementById('ltog').classList.toggle('po',logOpen);
+  document.getElementById('ltog').textContent=logOpen?'‹ Logs':'Logs ›';
+}
+function toggleLP(){
+  lpOpen=!lpOpen;
+  document.getElementById('lp').classList.toggle('open',lpOpen);
+  document.getElementById('stog').classList.toggle('po',lpOpen);
+  document.getElementById('stog').textContent=lpOpen?'✕ Engine':'☰ Engine';
+}
+
+/* ═══════════════════════════════════════════════
+   JARVIS MODULE
+═══════════════════════════════════════════════ */
+window.J={
+  setProvider(p){
+    provider=p;localStorage.setItem('jp',p);
+    document.getElementById('p-ollama').classList.toggle('active',p==='ollama');
+    document.getElementById('p-gemini').classList.toggle('active',p==='gemini');
+    document.getElementById('og').style.display=p==='ollama'?'block':'none';
+    document.getElementById('gg').style.display=p==='gemini'?'block':'none';
+    toast('Provider → '+(p==='ollama'?'Ollama':'Gemini AI'));
+  },
+  pickModel(m){
+    jModel=m;document.getElementById('omodel').value=m;localStorage.setItem('jom',m);
+    document.querySelectorAll('#mpills .pill').forEach(p=>p.classList.toggle('active',p.textContent===m));
+    toast('Model → '+m);
+  },
+  syncModel(){jModel=document.getElementById('omodel').value.trim()||'llama3.2';localStorage.setItem('jom',jModel);},
+  pickGModel(m){
+    document.getElementById('gmodel').value=m;localStorage.setItem('jgm',m);
+    document.querySelectorAll('#gpills .pill').forEach(p=>p.classList.toggle('active',p.textContent.includes(m.split('-').pop())));
+    toast('Gemini → '+m);
+  },
+  saveG(){
+    localStorage.setItem('jgk',gkey());localStorage.setItem('jgm',gmod());
+    if(forgeMounted)fgStats();
+  },
+  setForgeMode(m){forgeMode=m;localStorage.setItem('jfm',m);toast('Forge Mode → '+m);},
+  async testOllama(){
+    const el=document.getElementById('ostat');
+    el.style.color='rgba(245,200,50,.7)';el.textContent='Connecting…';
+    try{
+      const host=document.getElementById('ohost').value.trim()||'http://localhost:11434';
+      const r=await fetch(host+'/api/tags',{signal:AbortSignal.timeout(5000)});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const d=await r.json();const models=(d.models||[]).map(m=>m.name);
+      el.style.color='rgba(0,255,136,.8)';
+      el.textContent='Online ✔\nModels: '+(models.join(', ')||'none pulled');
+      setConn('connected');toast('Ollama ✔');
+    }catch(e){
+      el.style.color='rgba(248,113,113,.8)';
+      el.textContent='Failed: '+e.message+'\n\nFix: OLLAMA_ORIGINS=* ollama serve';
+      setConn('error');
+    }
+  },
+  async testGemini(){
+    const el=document.getElementById('gstat'),key=gkey();
+    if(!key){el.style.color='rgba(248,113,113,.8)';el.textContent='API Key empty!';return;}
+    el.style.color='rgba(245,200,50,.7)';el.textContent='Testing…';
+    try{
+      const gm=gmod();
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent?key=${key}`,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:'ping'}]}]}),
+        signal:AbortSignal.timeout(8000)
+      });
+      if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e?.error?.message||'HTTP '+r.status);}
+      el.style.color='rgba(0,255,136,.8)';el.textContent='Online ✔\nModel: '+gm;
+      setConn('connected');toast('Gemini ✔');
+    }catch(e){el.style.color='rgba(248,113,113,.8)';el.textContent='Failed: '+e.message;setConn('error');}
+  },
+  testVoice(){speak('All systems online, Sir. J.A.R.V.I.S and F.O.R.G.E are ready for your command.');},
+  clearHistory(){history=[];document.getElementById('log').innerHTML='';toast('Conversation history cleared');}
+};
+
+/* ═══════════════════════════════════════════════
+   AUTO-DETECT OLLAMA
+═══════════════════════════════════════════════ */
+async function autoDetectOllama(){
+  const msg=document.getElementById('init-msg');
+  for(const host of['http://localhost:11434','http://127.0.0.1:11434']){
+    try{
+      msg.textContent='Scanning '+host+'…';
+      const r=await fetch(host+'/api/tags',{signal:AbortSignal.timeout(3000)});
+      if(r.ok){
+        const d=await r.json();const models=(d.models||[]).map(m=>m.name);
+        document.getElementById('ohost').value=host;
+        if(models.length){const best=models.find(m=>m.startsWith('llama'))||models[0];J.pickModel(best.split(':')[0]);}
+        msg.textContent='✔ Ollama detected — '+host;setConn('connected');
+        document.getElementById('ostat').style.color='rgba(0,255,136,.8)';
+        document.getElementById('ostat').textContent='Auto-detected ✔\nModels: '+(models.join(', ')||'none');
+        return true;
+      }
+    }catch(e){}
+  }
+  msg.textContent='Ollama not found — switch to Gemini AI in ☰ Engine';
+  return false;
+}
+
+/* ═══════════════════════════════════════════════
+   LOAD SAVED CONFIG
+═══════════════════════════════════════════════ */
+function loadConfig(){
+  const p=localStorage.getItem('jp')||'ollama';
+  const gk=localStorage.getItem('jgk')||'';
+  const gm=localStorage.getItem('jgm')||'gemini-2.0-flash';
+  const oh=localStorage.getItem('joh')||'http://localhost:11434';
+  const om=localStorage.getItem('jom')||'llama3.2';
+  const fm=localStorage.getItem('jfm')||'auto';
+  document.getElementById('gkey').value=gk;
+  document.getElementById('gmodel').value=gm;
+  document.getElementById('ohost').value=oh;
+  document.getElementById('omodel').value=om;
+  document.getElementById('forge-mode').value=fm;
+  jModel=om;provider=p;forgeMode=fm;
+  J.setProvider(p);
+}
+loadConfig();
+
+/* ═══════════════════════════════════════════════
+   TOP-LEVEL EVENTS
+═══════════════════════════════════════════════ */
+document.getElementById('ibtn').addEventListener('click',async()=>{
+  const btn=document.getElementById('ibtn');
+  btn.disabled=true;btn.textContent='Initializing…';
+  initParticles();engineReady=true;
+  startSTT();
+  speak('J.A.R.V.I.S online. All systems nominal, Sir.');
+  await startAudio();
+  await autoDetectOllama();
+  mountForge();updateForgeTog();
+  setTimeout(()=>{
+    document.getElementById('init').classList.add('fo');
+    setTimeout(()=>document.getElementById('init').style.display='none',900);
+  },1200);
+  setStat('Standby — Listening');
+  toast('JARVIS online — ready for your command, Sir');
+});
+
+document.getElementById('forge-toggle').addEventListener('click',toggleForge);
+
+document.getElementById('mbtn').addEventListener('click',()=>{
+  micMuted=!micMuted;
+  document.getElementById('mbtn').classList.toggle('active',micMuted);
+  document.getElementById('msvg').innerHTML=micMuted
+    ?`<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2"/><line x1="12" y1="19" x2="12" y2="22"/>`
+    :`<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>`;
+  if(micMuted){stopSTT();window.speechSynthesis.cancel();toast('Mic muted — text mode active');}
+  else{toast('Mic active — speak to JARVIS');startSTT();}
+  setStat(micMuted?'Mic Muted — Text Mode':'Listening — speak to JARVIS…');
+});
+
+function submit(){
+  const t=document.getElementById('txti').value.trim();
+  if(!t||busy)return;
+  addMsg('user',t);document.getElementById('txti').value='';ask(t);
+}
+document.getElementById('sbtn').addEventListener('click',submit);
+document.getElementById('txti').addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+document.getElementById('ltog').addEventListener('click',toggleLog);
+document.getElementById('stog').addEventListener('click',toggleLP);
+document.getElementById('ohost').addEventListener('input',()=>localStorage.setItem('joh',document.getElementById('ohost').value.trim()));
+</script>
+</body>
+</html>
